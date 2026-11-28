@@ -4209,3 +4209,181 @@ a.btn:active {
     scroll-behavior: auto !important;
   }
 }
+
+/* onglets Munitions et Armures des Objets : un tableau par calibre, nom collé à gauche sur téléphone, efficacité 0 (rouge) à 6 (bleu) */
+.stat-panel section {
+  margin-bottom: 1rem;
+}
+.stat-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
+}
+.stat-tools .stat-search {
+  flex: 1 1 12rem;
+  max-width: 16rem;
+}
+.stat-panel .finder-sub {
+  margin-top: 1.25rem;
+  font-size: 1.05rem;
+  color: var(--accent-2);
+}
+.stat-tools .input,
+.stat-tools .btn {
+  height: 36px;
+}
+.stat-tools select.input {
+  width: auto;
+  max-width: 11rem;
+}
+.stat-tools .finder-search {
+  height: 36px;
+}
+.stat-class {
+  position: relative;
+  display: inline-flex;
+  gap: 0.2rem;
+}
+.stat-class-clear {
+  width: 36px;
+  padding: 0;
+}
+.stat-class-menu {
+  right: auto;
+  left: 0;
+  width: auto;
+  white-space: nowrap;
+}
+.stat-info {
+  position: relative;
+}
+.stat-info-btn {
+  width: 36px;
+  padding: 0;
+  font-weight: 700;
+  border-radius: 50%;
+}
+.stat-tip {
+  position: absolute;
+  top: calc(100% + 0.3rem);
+  right: 0;
+  z-index: 5;
+  width: 18rem;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.85rem;
+  background: var(--bg-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.stat-tip p {
+  margin: 0 0 0.4rem;
+}
+.stat-tip ol {
+  margin: 0 0 0.4rem;
+  padding: 0;
+  list-style: none;
+}
+.stat-tip li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.stat-dot {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+}
+.stat-types {
+  display: flex;
+  gap: 0.3rem;
+}
+.stat-types .btn.is-active {
+  color: var(--accent-2);
+  border-color: var(--accent);
+}
+.stat-scroll {
+  overflow-x: auto;
+}
+.stat-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.8rem;
+}
+.stat-table th,
+.stat-table td {
+  padding: 0.2rem 0.3rem;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+.stat-table th:first-child,
+.stat-table td:first-child {
+  position: sticky;
+  left: 0;
+  text-align: left;
+  background: var(--bg-2);
+}
+.stat-table th button,
+.stat-name {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.stat-table th[aria-sort="ascending"] button,
+.stat-table th[aria-sort="descending"] button {
+  color: var(--accent-2);
+}
+.stat-name span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* munitions : mêmes colonnes dans tous les calibres ; défilement sur téléphone */
+.stat-fixed {
+  table-layout: fixed;
+  min-width: 640px;
+}
+.stat-fixed .stat-name {
+  width: 100%;
+}
+@media (max-width: 600px) {
+  .stat-name span {
+    max-width: 9rem;
+  }
+}
+.stat-name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.stat-name:hover span {
+  color: var(--accent-2);
+  text-decoration: underline;
+}
+.stat-rate {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 0.2em;
+  color: var(--bg);
+  font-weight: 600;
+  text-align: center;
+  border-radius: 4px;
+}
+.stat-r0 { background: var(--danger); }
+.stat-r1 { background: #e8935f; }
+.stat-r2 { background: #e3c15c; }
+.stat-r3 { background: #c3d75f; }
+.stat-r4 { background: var(--ok); }
+.stat-r5 { background: #5ec8c0; }
+.stat-r6 { background: #6aa8f0; }
+.stat-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}

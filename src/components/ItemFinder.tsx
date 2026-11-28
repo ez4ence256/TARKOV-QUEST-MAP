@@ -11,7 +11,7 @@ import { iconSrc } from "../lib/itemIcons";
 import { matchImage, type Rgba } from "../lib/itemImage";
 import { looksLikeInspect, matchInspect } from "../lib/itemInspect";
 import { buildUsageIndex, durationLabel, useLabel, type Exchange, type QuestUse } from "../lib/itemUsage";
-import { loadExchanges, loadHideout, loadItemCategories, loadItemImages, loadItemInspect, loadItemList, loadItemWhere, type HideoutInfo, type ListedItem } from "../api/itemList";
+import { loadAmmoArmor, loadExchanges, loadHideout, loadTraderOffers, loadItemCategories, loadItemImages, loadItemInspect, loadItemList, loadItemWhere, type HideoutInfo, type ListedItem } from "../api/itemList";
 import { loadItemLocation, type ItemLocation, type LocationSectionTitle } from "../api/itemLocation";
 import type { Spot } from "../lib/itemSpots";
 import type { ItemSpotMarker } from "../map/ItemSpotsLayer";
@@ -29,6 +29,9 @@ import { TaskRewardList } from "./QuestTab";
 import type { ItemNeed, NeedSource } from "../lib/itemNeeds";
 import { collectorItems } from "../lib/collector";
 import { isStaleBuildError, staleBuildMessage } from "../lib/staleBuild";
+import { StatPanel, type AmmoArmorFile } from "./StatTables";
+import { buyInfo } from "../lib/whereToBuy";
+import { formatPrice, type TraderOffersFile } from "../lib/traderOffers";
 import { ContainerScan, type ScanState } from "./ContainerScan";
 import type { Found } from "../lib/containerGrid";
 
@@ -142,7 +145,7 @@ function FinderDialog({ gameMode, lang, tasks, traders, maps, itemNames, itemIco
   const [selected, setSelected] = useState<ListedItem | null>(null);
   const [ocr, setOcr] = useState<OcrState | null>(null);
   // onglet « Conteneur » : capture d'une junk box / d'un sac, objets à vendre ou à garder
-  const [mode, setMode] = useState<"search" | "container">("search");
+  const [mode, setMode] = useState<"search" | "container" | "ammo" | "armor">("search");
   const [scan, setScan] = useState<ScanState | null>(null);
   // catégories du flea : arbre, catégorie choisie (filtre la grille), catégories ouvertes
   const [tree, setTree] = useState<CategoryNode[] | null>(null);
@@ -175,6 +178,8 @@ function FinderDialog({ gameMode, lang, tasks, traders, maps, itemNames, itemIco
   const hideout = useLazy(picked, () => loadHideout(gameMode, lang), [gameMode, lang]);
   const barters = useLazy(picked, () => loadExchanges(gameMode, "barters"), [gameMode]);
   const crafts = useLazy(picked, () => loadExchanges(gameMode, "crafts"), [gameMode]);
+  const offers = useLazy(picked, () => loadTraderOffers(gameMode), [gameMode]);
+  const flea = useLazy(picked, loadAmmoArmor, []);
 
   useEffect(() => {
     search.current?.focus();
@@ -307,6 +312,7 @@ function FinderDialog({ gameMode, lang, tasks, traders, maps, itemNames, itemIco
 
   pasteRef.current = async (blob) => {
     if (mode === "container") return scanContainer(blob);
+    if (mode === "ammo" || mode === "armor") return;
     const id = ++run.current;
     if (!all) return setOcr({ step: "error" });
     setOcr({ step: "reading", progress: null });
@@ -453,6 +459,8 @@ function FinderDialog({ gameMode, lang, tasks, traders, maps, itemNames, itemIco
             [
               ["search", tr("Recherche", "Search")],
               ["container", tr("Conteneur (vendre)", "Container (sell)")],
+              ["ammo", tr("Munitions", "Ammo")],
+              ["armor", tr("Armures", "Armor")],
             ] as const
           ).map(([m, label]) => (
             <button
@@ -472,7 +480,7 @@ function FinderDialog({ gameMode, lang, tasks, traders, maps, itemNames, itemIco
           ))}
         </div>
         <div className="finder-head">
-          {mode === "container" ? (
+          {mode === "ammo" || mode === "armor" ? null : mode === "container" ? (
             <p className="finder-container-hint">{isTouch() ? tr("Prends en photo n'importe quel conteneur ou inventaire : vois tout de suite quoi vendre ou garder", "Take a photo of any container or inventory: instantly see what to sell or keep") : tr("Ctrl+V n'importe quel conteneur ou inventaire : vois tout de suite quoi vendre ou garder", "Ctrl+V any container or inventory: instantly see what to sell or keep")}</p>
           ) : (
           <div className="finder-search-wrap">
@@ -499,6 +507,7 @@ function FinderDialog({ gameMode, lang, tasks, traders, maps, itemNames, itemIco
               {tr("Afficher seulement les objets nécessaires", "Show only the needed items")}
             </label>
           )}
+          {mode !== "ammo" && mode !== "armor" && (<>
           <label className="check finder-only-need">
             <input type="checkbox" checked={kappaOnly} onChange={(e) => setKappaOnly(e.target.checked)} />
             {tr("Kappa seulement", "Kappa only")}
@@ -518,6 +527,7 @@ function FinderDialog({ gameMode, lang, tasks, traders, maps, itemNames, itemIco
             />
             {tr("Planque", "Hideout")}
           </label>
+          </>)}
           <button className="btn btn-small" onClick={onClose} aria-label={tr("Fermer", "Close")}>
             <UiIcon id="x" />
           </button>
@@ -548,6 +558,9 @@ function FinderDialog({ gameMode, lang, tasks, traders, maps, itemNames, itemIco
                 hideout={hideout}
                 barters={barters}
                 crafts={crafts}
+                offers={offers}
+                flea={flea}
+                lang={lang}
                 byId={byId}
                 itemIcons={itemIcons}
                 itemNames={itemNames}
@@ -571,6 +584,10 @@ function FinderDialog({ gameMode, lang, tasks, traders, maps, itemNames, itemIco
                 lightkeeperOnly={lightkeeperOnly}
               />
             </>
+          ) : mode === "ammo" || mode === "armor" ? (
+            <div className="finder-main">
+              <StatPanel kind={mode} byId={byId} icon={(id) => iconSrc(id, itemIcons)} onPick={setSelected} />
+            </div>
           ) : mode === "container" ? (
             <ContainerScan
               scan={scan}
@@ -656,6 +673,39 @@ function FinderDialog({ gameMode, lang, tasks, traders, maps, itemNames, itemIco
   );
 }
 
+/** « Où l'acheter » : marchands (niveau, prix, quête, limite) et, pour munitions et armures, le flea ; rien si l'objet n'a pas d'offre. */
+function WhereToBuy(p: { item: string; offers: TraderOffersFile | null; flea: AmmoArmorFile | null; traders: Trader[]; tasksById: Map<string, Task>; lang: string }) {
+  if (!p.offers) return null;
+  const { cash, barter } = buyInfo(p.offers, p.item);
+  // flea : seulement connu pour les munitions et armures
+  const known = p.flea && (p.flea.ammo.some((a) => a.id === p.item) || p.flea.armor.some((a) => a.id === p.item));
+  const noFlea = known && p.flea!.noFlea.includes(p.item);
+  if (!cash.length && !barter.length && !known) return null;
+  const name = (id: string) => p.traders.find((t) => t.id === id)?.name ?? "?";
+  return (
+    <section className="finder-buy" aria-label={tr("Où l'acheter", "Where to buy")}>
+      <h3 className="finder-sub">{tr("Où l'acheter", "Where to buy")}</h3>
+      <ul>
+        {cash.map((o, i) => (
+          <li key={i}>
+            {name(o.trader)} {tr("LL", "LL")}{o.level} · <strong>{formatPrice(o.amount, o.currency, p.lang)}</strong>
+            {o.task && ` · ${tr("après la quête", "after the quest")} ${p.tasksById.get(o.task)?.name ?? "?"}`}
+            {o.limit > 0 && <span className="muted"> · {tr(`limite ${o.limit}`, `limit ${o.limit}`)}</span>}
+          </li>
+        ))}
+        {!cash.length &&
+          barter.map((o, i) => (
+            <li key={i}>
+              {tr("Échange (barter) chez", "Barter at")} {name(o.trader)} {tr("LL", "LL")}{o.level} <span className="muted">({tr("onglet Barters", "Barters tab")})</span>
+            </li>
+          ))}
+        {known && <li>{noFlea ? tr("Marché : interdit (non achetable au flea)", "Flea market: banned (not sold at the flea)") : tr("Marché : achetable", "Flea market: available")}</li>}
+        {!cash.length && !barter.length && noFlea && <li className="muted">{tr("Pas en vente : à trouver en raid ou par craft", "Not for sale: find it in raid or craft it")}</li>}
+      </ul>
+    </section>
+  );
+}
+
 /** Pastille d'une tuile : À GARDER (en évidence) ou VENDABLE (discret). */
 function NeedBadge({ need }: { need?: ItemNeed }) {
   if (!need) return <span className="finder-need">{tr("VENDABLE", "SELLABLE")}</span>;
@@ -686,6 +736,10 @@ function Usage(p: {
   hideout: Lazy<HideoutInfo>;
   barters: Lazy<Map<string, Exchange[]>>;
   crafts: Lazy<Map<string, Exchange[]>>;
+  offers: Lazy<TraderOffersFile>;
+  /** Munitions et armures : interdites au flea ou non (les autres objets n'y sont pas). */
+  flea: Lazy<AmmoArmorFile>;
+  lang: string;
   byId: Map<string, ListedItem>;
   itemIcons: Record<string, string>;
   itemNames: Record<string, string>;
@@ -810,6 +864,7 @@ function Usage(p: {
         </span>
         <h2 className="finder-name">{p.item.name}</h2>
       </div>
+      <WhereToBuy item={p.item.id} offers={p.offers.data} flea={p.flea.data} traders={p.traders} tasksById={p.tasksById} lang={p.lang} />
       <section className="finder-keep" aria-label={tr("À garder", "To keep")}>
         <h3 className="finder-sub">{tr("À garder", "To keep")}</h3>
         {p.collector && (

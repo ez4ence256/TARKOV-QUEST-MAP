@@ -13,6 +13,7 @@ import itemImagesUrl from "../data/item-images.bin?url";
 import itemInspectUrl from "../data/item-inspect.bin?url";
 import { parseImageIndex, type ImageIndex } from "../lib/itemImage";
 import { parseInspect, type InspectIndex } from "../lib/itemInspect";
+import type { AmmoArmorFile } from "../components/StatTables";
 import type { CategoryFile } from "../lib/itemCategories";
 import type { Spot } from "../lib/itemSpots";
 import type { TraderOffersFile } from "../lib/traderOffers";
@@ -111,6 +112,9 @@ export const loadTraderOffers = (mode: GameMode) =>
 /** Meilleurs spots par objet et titres wiki qui diffèrent du nom anglais (src/data/item-where.json, chargé à part). */
 export const loadItemWhere = () =>
   import("../data/item-where.json").then((m) => m.default as unknown as { spots: Record<string, Spot[]>; wiki: Record<string, string> });
+
+/** Munitions et armures (src/data/ammo-armor.json, npm run sync:categories), chargées au premier affichage des onglets Munitions et Armures. */
+export const loadAmmoArmor = () => import("../data/ammo-armor.json").then((m) => m.default as unknown as AmmoArmorFile);
 
 /** Catégories du flea (src/data/item-categories.json, chargé à part) et leurs noms dans la langue. */
 export async function loadItemCategories(mode: GameMode, lang: string): Promise<{ file: CategoryFile; names: Translations }> {
