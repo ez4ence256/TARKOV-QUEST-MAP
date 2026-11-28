@@ -194,7 +194,7 @@ function TraderDialog({ gameMode, lang, traders, tasks, itemIcons, done, onSetDo
             {guide ? (
               <div className="finder-body">
                 <div className="finder-main" tabIndex={0} role="region" aria-label={tr("Guide Lightkeeper", "Lightkeeper guide")}>
-                  <LightkeeperGuide tasks={tasks} traders={traders} done={done} failed={failed} selectedIds={selectedIds} itemIcons={itemIcons} itemNames={itemNames} lang={lang} onComplete={onCompleteQuest} onReset={onResetQuest} onAddQuest={onAddQuest} onOpenQuest={(id) => { onClose(); onOpenQuest(id); }} />
+                  <LightkeeperGuide tasks={tasks} traders={traders} done={done} failed={failed} selectedIds={selectedIds} itemIcons={itemIcons} itemNames={itemNames} onOpenItem={(id) => { onClose(); onOpenItem(id); }} lang={lang} onComplete={onCompleteQuest} onReset={onResetQuest} onAddQuest={onAddQuest} onOpenQuest={(id) => { onClose(); onOpenQuest(id); }} />
                 </div>
               </div>
             ) : fence && current === fence.id ? (

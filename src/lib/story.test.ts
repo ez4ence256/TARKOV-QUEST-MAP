@@ -9,6 +9,8 @@ import {
   fillItems,
   isStoryId,
   parseChapterList,
+  parseHandoverItems,
+  resolveItemId,
   parseRequirements,
   parseStoryPage,
   requirementKeys,
@@ -920,5 +922,87 @@ describe("photos rangées par sous-partie de l'étape", () => {
       ["A.png", 0],
       ["B.png", 1],
     ]);
+  });
+});
+
+describe("parseHandoverItems", () => {
+  const steps = (wikitext: string) => parseStoryPage(`== Guide ==
+=== A ===
+${wikitext}`, "X").steps;
+  const en = `{|class="wikitable"
+! colspan="5" |Related Quest Items
+|-
+!Icon
+!Item name
+!Amount
+!Requirement
+!'''[[Found in raid|Find in raid]]'''
+|-
+|[[File:roublesicon.png|link=Roubles]]
+|[[Roubles]]
+|250,000
+|Handover item
+!<font color="green">No</font>
+|}
+{|class="wikitable"
+! colspan="5" | Related Quest Items
+|-
+!Item name
+!Amount
+!Requirement
+!'''[[Found in raid|Find in raid]]'''
+!Notes
+|-
+|Any [[Loot#Building_materials|building materials]] or [[Loot#Tools|tools]]
+|5
+|Handover item
+!<font color="red">Yes</font>
+|Partial handover not possible
+|}`;
+  it("lit les tableaux anglais (colonne Icon optionnelle, FIR, doublons ignorés)", () => {
+    expect(parseHandoverItems(steps(en))).toEqual([
+      { name: "Roubles", itemId: undefined, amount: "250,000", fir: false },
+      { name: "Any building materials or tools", itemId: undefined, amount: "5", fir: true },
+    ]);
+  });
+  it("lit les tableaux français, repère {{id}} et ignore les lignes sans remise", () => {
+    const fr = `{|class="wikitable"
+! colspan="4" |Objets de quête liés
+|-
+!Nom de l'objet
+!Quantité
+!Condition
+!À trouver en raid
+|-
+|{{5c94bbff86f7747ee735c08f}}
+|2
+|Livrer l'objet
+!<font color="red">Oui</font>
+|-
+|{{5c94bbff86f7747ee735c08f}}
+|3
+|Livrer l'objet
+!<font color="red">Oui</font>
+|-
+|[[Clé]]
+|1
+|Permet l'accès
+|}`;
+    expect(parseHandoverItems(steps(fr))).toEqual([{ name: "⟦item:5c94bbff86f7747ee735c08f⟧", itemId: "5c94bbff86f7747ee735c08f", amount: "5", fir: true }]);
+  });
+});
+
+describe("resolveItemId", () => {
+  const list = [
+    { id: "a".repeat(24), nameEn: "Roubles", shorts: ["RUB"] },
+    { id: "b".repeat(24), nameEn: "Dogtag BEAR", shorts: ["Dogtag"] },
+    { id: "c".repeat(24), nameEn: "Dogtag USEC", shorts: ["Dogtag"] },
+    { id: "d".repeat(24), nameEn: "Dollars", shorts: ["USD"] },
+  ];
+  it("nom exact, nom court, ambigu, inconnu", () => {
+    expect(resolveItemId("roubles", list)).toBe("a".repeat(24));
+    expect(resolveItemId("USD", list)).toBe("d".repeat(24));
+    expect(resolveItemId("Dogtag", list)).toBeUndefined();
+    expect(resolveItemId("Any weapons", list)).toBeUndefined();
   });
 });

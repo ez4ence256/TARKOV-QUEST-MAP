@@ -2,11 +2,15 @@
 // Contient les hooks de chargement, la fiche d'un chapitre (onglet Fiche quête) et la petite
 // carte de l'onglet Sélection. Aucun point sur la carte : le wiki ne donne pas de coordonnées.
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { loadItemList, type ListedItem } from "../api/itemList";
+import type { GameMode } from "../types";
 import { loadStoryChapters, loadStoryPage, type StoryPageData } from "../api/story";
 import { pageUrlFor, type WikiPhoto } from "../api/wiki";
 import { getLang, plural, tr } from "../lib/i18n";
 import { UiIcon } from "./UiIcon";
-import { currentStepIndex, fillItems, resolveStory, stepsDone, stepText, storyStepId, type ResolvedStory, type StoryChapter } from "../lib/story";
+import { iconSrc } from "../lib/itemIcons";
+import { ItemThumb } from "./ItemThumb";
+import { currentStepIndex, fillItems, resolveItemId, resolveStory, stepsDone, stepText, storyStepId, type ResolvedStory, type StoryChapter } from "../lib/story";
 import type { StoryItem } from "../lib/storyPoints";
 import type { WikiBlock } from "../lib/wikiText";
 import { ConfirmButton } from "./ConfirmButton";
@@ -192,6 +196,9 @@ interface ViewProps {
   /** Noms des objets (tarkov.dev), pour les {{identifiants}} du texte français. */
   itemNames: Record<string, string>;
   itemIcons?: Record<string, string>;
+  gameMode?: GameMode;
+  /** Ouvre la fenêtre Objets sur la fiche de l'objet. */
+  onOpenItem?: (itemId: string) => void;
   chapters: ChaptersState;
   done: Record<string, true>;
   onSetStep: (stepKey: string, done: boolean) => void;
@@ -200,7 +207,7 @@ interface ViewProps {
 }
 
 /** Fiche d'un chapitre : conditions de déblocage, objectifs, puis toutes les étapes dans l'ordre, la première case non cochée en évidence. */
-export function StoryChapterView({ chapterId, itemNames, itemIcons, chapters, done, onSetStep, onReset, onRetryChapters }: ViewProps) {
+export function StoryChapterView({ chapterId, itemNames, itemIcons, gameMode, onOpenItem, chapters, done, onSetStep, onReset, onRetryChapters }: ViewProps) {
   const wantFr = getLang() === "fr";
   const page = useStoryPage(chapterId, chapters, wantFr);
   const chapter = chapters.chapters?.find((c) => c.id === chapterId);
@@ -255,7 +262,7 @@ export function StoryChapterView({ chapterId, itemNames, itemIcons, chapters, do
           </a>
         </p>
       )}
-      {page.status === "ready" && page.en.exists && <Chapter page={page} chapterId={chapterId} itemNames={itemNames} itemIcons={itemIcons} done={done} ticked={ticked} current={current} wantFr={wantFr} onSetStep={onSetStep} onReset={onReset} />}
+      {page.status === "ready" && page.en.exists && <Chapter page={page} chapterId={chapterId} itemNames={itemNames} itemIcons={itemIcons} gameMode={gameMode} onOpenItem={onOpenItem} done={done} ticked={ticked} current={current} wantFr={wantFr} onSetStep={onSetStep} onReset={onReset} />}
     </>
   );
 }
@@ -265,6 +272,8 @@ function Chapter({
   chapterId,
   itemNames,
   itemIcons,
+  gameMode,
+  onOpenItem,
   done,
   ticked,
   current,
@@ -276,6 +285,8 @@ function Chapter({
   chapterId: string;
   itemNames: Record<string, string>;
   itemIcons?: Record<string, string>;
+  gameMode?: GameMode;
+  onOpenItem?: (itemId: string) => void;
   done: Record<string, true>;
   ticked: number;
   current: number;
@@ -284,6 +295,13 @@ function Chapter({
   onReset: () => void;
 }) {
   const { resolved } = page;
+  // noms anglais du wiki -> id : liste d'objets (déjà en mémoire si la fenêtre Objets est ouverte en anglais), seulement s'il y a des objets à remettre
+  const [enItems, setEnItems] = useState<ListedItem[]>([]);
+  const needItems = resolved.handover.length > 0 && Boolean(gameMode);
+  useEffect(() => {
+    if (needItems) loadItemList(gameMode!, "en").then(setEnItems, () => {});
+  }, [needItems, gameMode]);
+  const handover = useMemo(() => resolved.handover.map((h) => ({ ...h, itemId: h.itemId ?? resolveItemId(h.name, enItems) })), [resolved.handover, enItems]);
   const hasBranches = useMemo(() => resolved.steps.some((s) => s.branch), [resolved]);
   return (
     <>
@@ -301,6 +319,35 @@ function Chapter({
             "This chapter has several endings: follow the steps of yours (\"Ending\" tag). The others stay unticked, so progress never reaches the total.",
           )}
         </p>
+      )}
+
+      {resolved.handover.length > 0 && (
+        <details className="quest-section">
+          <summary>{tr(`Objets à remettre (${resolved.handover.length})`, `Items to hand over (${resolved.handover.length})`)}</summary>
+          <div className="quest-section-body">
+            <div className="lk-needs story-handover">
+            <ul>
+              {handover.map((h, i) => (
+                <li key={i}>
+                  {h.itemId && <ItemThumb src={iconSrc(h.itemId, itemIcons)} name="" size={24} />}
+                  {h.itemId && onOpenItem ? (
+                    <button type="button" className="story-handover-item" title={tr("Voir la fiche de l'objet", "Open the item page")} onClick={() => onOpenItem(h.itemId!)}>
+                      {fillItems(h.name, itemNames)}
+                      {h.amount && ` ×${h.amount}`}
+                    </button>
+                  ) : (
+                    <span>
+                      {fillItems(h.name, itemNames)}
+                      {h.amount && ` ×${h.amount}`}
+                    </span>
+                  )}
+                  {h.fir === true && <span className="finder-pill fir">FIR</span>}
+                </li>
+              ))}
+            </ul>
+            </div>
+          </div>
+        </details>
       )}
 
       {resolved.requirements.length > 0 && (

@@ -3095,6 +3095,22 @@ kbd {
   flex-wrap: wrap;
   gap: 0.3rem 1rem;
 }
+/* objets à remettre d'un chapitre : un par ligne, plus lisible qu'en vrac */
+.story-handover ul {
+  flex-direction: column;
+}
+.item-link,
+.story-handover-item {
+  all: unset;
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+.item-link:hover,
+.item-link:focus-visible,
+.story-handover-item:hover,
+.story-handover-item:focus-visible {
+  color: var(--accent, inherit);
+}
 .trader-bar {
   display: flex;
   flex-wrap: wrap;

@@ -18,6 +18,7 @@ interface Props {
   selectedIds: string[];
   itemIcons: Record<string, string>;
   itemNames: Record<string, string>;
+  onOpenItem?: (itemId: string) => void;
   lang: string;
   onComplete: (task: Task) => void;
   onReset: (task: Task) => void;
@@ -85,7 +86,7 @@ export function LightkeeperGuide(p: Props) {
                         <li key={o.id}>
                           {o.description}
                           {o.optional ? ` (${tr("facultatif", "optional")})` : ""}
-                          <ObjectiveItems objective={o} itemIcons={p.itemIcons} itemNames={p.itemNames} />
+                          <ObjectiveItems objective={o} itemIcons={p.itemIcons} itemNames={p.itemNames} onOpenItem={p.onOpenItem} />
                         </li>
                       ))}
                     </ul>

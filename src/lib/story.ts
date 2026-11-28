@@ -12,6 +12,7 @@
 
 import { parseGalleries, type WikiPhoto } from "../api/wiki";
 import { tr } from "./i18n";
+import { normItemName } from "./itemIcons";
 import { cleanInline, findSection, parseBlocks, parseInfobox, splitSections, wikiLinkTargets, type WikiBlock } from "./wikiText";
 
 // --- Liste des chapitres ---
@@ -88,6 +89,56 @@ export interface StoryPage {
   previous: string | null;
   objectives: WikiBlock[];
   steps: StoryStep[];
+  /** Objets à remettre, toutes étapes confondues (tableaux « Related Quest Items »). */
+  handover: HandoverItem[];
+}
+
+export interface HandoverItem {
+  /** Texte de la cellule (peut contenir un repère ⟦item:id⟧, à remplir avec fillItems). */
+  name: string;
+  itemId?: string;
+  /** Quantité telle qu'écrite (« 250,000 »). */
+  amount: string;
+  /** Trouvé en raid : true (Yes/Oui), false (No/Non), null si la colonne manque. */
+  fir: boolean | null;
+}
+
+const toNumber = (s: string) => (/^\d[\d,. \u00a0\u202f]*$/.test(s) ? Number(s.replace(/[,. \u00a0\u202f]/g, "")) : NaN);
+
+/** Lignes « Handover item » / « Livrer l'objet » des tableaux d'objets de quête des étapes, doublons regroupés. */
+export function parseHandoverItems(steps: Pick<StoryStep, "blocks">[]): HandoverItem[] {
+  const out: HandoverItem[] = [];
+  for (const table of steps.flatMap((s) => s.blocks)) {
+    if (table.type !== "table") continue;
+    const col = (re: RegExp) => table.headers.findIndex((h) => re.test(h));
+    const [name, amount, req, fir] = [col(/item name|nom de l'objet/i), col(/amount|quantité/i), col(/requirement|condition|exigence/i), col(/raid/i)];
+    if (name === -1 || req === -1) continue;
+    for (const r of table.rows) {
+      if (!/handover|livrer/i.test(r[req] ?? "") || !r[name]) continue;
+      const f = (r[fir] ?? "").trim();
+      const item: HandoverItem = {
+        name: r[name],
+        itemId: r[name].match(/⟦item:([0-9a-f]{24})⟧/)?.[1],
+        amount: (r[amount] ?? "").trim(),
+        fir: /^(yes|oui)$/i.test(f) ? true : /^(no|non)$/i.test(f) ? false : null,
+      };
+      const same = out.find((o) => o.name === item.name && o.fir === item.fir);
+      if (same && !isNaN(toNumber(same.amount)) && !isNaN(toNumber(item.amount))) same.amount = String(toNumber(same.amount) + toNumber(item.amount));
+      else out.push(item);
+    }
+  }
+  return out;
+}
+
+/**
+ * Identifiant tarkov.dev d'un nom écrit sur le wiki (anglais) : correspondance exacte (nom normalisé)
+ * avec le nom complet ou un nom court ; plusieurs objets ou aucun -> undefined (« Dogtag » est ambigu).
+ * shortcut: le texte affiché est comparé, pas la cible du lien (les tableaux n'en gardent pas) ; ok tant que le wiki écrit [[Roubles]].
+ */
+export function resolveItemId(name: string, list: { id: string; nameEn: string; shorts?: string[] }[]): string | undefined {
+  const n = normItemName(name);
+  const ids = new Set(list.filter((i) => normItemName(i.nameEn) === n || i.shorts?.some((s) => normItemName(s) === n)).map((i) => i.id));
+  return ids.size === 1 ? [...ids][0] : undefined;
 }
 
 /** Icônes de fins ([[File:Savior icon.png|Savior ending|…]]) -> « (Savior ending, Debtor ending) ». */
@@ -257,11 +308,13 @@ export function parseStoryPage(wikitext: string, pageTitle: string, templates: R
   const requirements = parseRequirements(requirementsBody, pageTitle);
   const previousRaw = requirements.length === 0 ? parseInfobox(wikitext).previous : undefined;
   const previous = previousRaw ? (wikiLinkTargets(previousRaw)[0] ?? cleanInline(previousRaw, pageTitle)) || null : null;
+  const steps = [...fromTemplates, ...own];
   return {
     requirements,
     previous,
     objectives: parseBlocks(labelHeadings(objectivesBody), pageTitle),
-    steps: [...fromTemplates, ...own],
+    steps,
+    handover: parseHandoverItems(steps),
   };
 }
 
@@ -324,6 +377,7 @@ export interface ResolvedStory {
   /** Conditions affichées (français seulement si la page française en a autant que l'anglaise). */
   requirements: (StoryStep & { key: string })[];
   objectives: WikiBlock[];
+  handover: HandoverItem[];
   /** Étapes affichées, dans l'ordre anglais : `key` sert à la progression. */
   steps: (StoryStep & { key: string })[];
 }
@@ -388,6 +442,7 @@ export function resolveStory(en: StoryPage, fr: StoryPage | null | undefined, wa
     choice: { lang: "en", reason },
     requirements: enReqs,
     objectives: en.objectives,
+    handover: en.handover,
     steps: en.steps.map((s, i) => ({ ...s, key: keys[i] })),
   });
   if (!wantFr) return english("none");
@@ -401,6 +456,7 @@ export function resolveStory(en: StoryPage, fr: StoryPage | null | undefined, wa
     choice: { lang: "fr", reason: "ok" },
     requirements: frReqs ? fr.requirements.map((s, i) => ({ ...s, photos: photosOf(s, en.requirements[i]), key: reqKeys[i] })) : enReqs,
     objectives: fr.objectives.length > 0 ? fr.objectives : en.objectives,
+    handover: fr.handover.length > 0 ? fr.handover : en.handover,
     steps: fr.steps.map((s, i) => ({ ...s, branch: en.steps[i].branch, photos: photosOf(s, en.steps[i]), key: keys[i] })),
   };
 }

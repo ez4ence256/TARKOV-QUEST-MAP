@@ -6,7 +6,7 @@
 // Reste atteignable même quand tous les points sont faits (donc absents de la carte) :
 // depuis la popup d'un autre point de la quête, ou depuis la quête dans le panneau.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import type { GameMap, Task, TaskRewards, Trader } from "../types";
+import type { GameMap, GameMode, Task, TaskRewards, Trader } from "../types";
 import { ICON_LABELS, categoryOf } from "../lib/objectiveTypes";
 import { taskProgress } from "../lib/points";
 import { isGreyed } from "../lib/questChain";
@@ -28,7 +28,7 @@ import {
 } from "../lib/questWiki";
 import { Icon } from "./Icon";
 import { ConfirmButton } from "./ConfirmButton";
-import { ObjectiveItems } from "./ObjectiveItems";
+import { ItemButton, ObjectiveItems } from "./ObjectiveItems";
 import { ItemThumb, useItemIcons } from "./ItemThumb";
 import { WikiBlocks } from "./WikiBlocks";
 import { QUEST_SECTIONS, type QuestSectionId } from "../lib/questSections";
@@ -65,6 +65,9 @@ interface Props {
   /** « Quête terminée » : coche tous ses objectifs et la retire de la sélection. */
   onComplete: (task: Task) => void;
   onPhotos: (taskId: string) => void;
+  gameMode?: GameMode;
+  /** Ouvre la fenêtre Objets sur un objet. */
+  onOpenItem?: (itemId: string) => void;
   /** Étapes cochées de la Main story (voir StoryState). */
   storyDone: Record<string, true>;
   onStoryStep: (chapter: string, stepKey: string, done: boolean) => void;
@@ -273,6 +276,8 @@ export function QuestTab(p: Props) {
           chapterId={storyId}
           itemNames={p.itemNames}
           itemIcons={p.itemIcons}
+          gameMode={p.gameMode}
+          onOpenItem={p.onOpenItem}
           chapters={chapters}
           done={p.storyDone}
           onSetStep={(stepKey, value) => p.onStoryStep(storyId, stepKey, value)}
@@ -383,7 +388,13 @@ export function QuestTab(p: Props) {
                   <ul className="plain-list pack-list">
                     {items.map((i, k) => (
                       <li key={k}>
-                        {i.itemIds?.map((id) => <span key={id}>{icon(id)}</span>)}
+                        {i.itemIds?.map((id) => (
+                          <span key={id}>
+                            <ItemButton id={id} onOpen={p.onOpenItem}>
+                              {icon(id)}
+                            </ItemButton>
+                          </span>
+                        ))}
                         {!i.countInLabel && i.count && i.count > 1 ? `${i.count} × ` : ""}
                         {i.label}
                         {i.kind === "sell" && tr(" (à vendre)", " (to sell)")}
@@ -436,8 +447,10 @@ export function QuestTab(p: Props) {
             <ul className="plain-list">
               {rewards.items.map((r, i) => (
                 <li key={i}>
-                  {icon(r.itemId)}
-                  {fmt(r.count)} × {itemName(r.itemId)}
+                  <ItemButton id={r.itemId} onOpen={p.onOpenItem}>
+                    {icon(r.itemId)}
+                    {fmt(r.count)} × {itemName(r.itemId)}
+                  </ItemButton>
                 </li>
               ))}
             </ul>
@@ -456,8 +469,10 @@ export function QuestTab(p: Props) {
               ))}
               {rewards.offerUnlocks.map((u, i) => (
                 <li key={`o${i}`}>
-                  {icon(u.itemId)}
-                  {tr(`Débloque l'achat de ${itemName(u.itemId)} chez ${traderName(u.traderId)} (niveau ${u.level})`, `Unlocks purchase of ${itemName(u.itemId)} at ${traderName(u.traderId)} (level ${u.level})`)}
+                  <ItemButton id={u.itemId} onOpen={p.onOpenItem}>
+                    {icon(u.itemId)}
+                    {tr(`Débloque l'achat de ${itemName(u.itemId)} chez ${traderName(u.traderId)} (niveau ${u.level})`, `Unlocks purchase of ${itemName(u.itemId)} at ${traderName(u.traderId)} (level ${u.level})`)}
+                  </ItemButton>
                 </li>
               ))}
               {rewards.skills.map((s, i) => (
@@ -624,7 +639,7 @@ export function QuestTab(p: Props) {
                   {o.description || <em className="muted">{tr("(sans description)", "(no description)")}</em>}
                   {o.optional && <span className="tag">{tr("optionnel", "optional")}</span>}
                 </div>
-                <ObjectiveItems objective={o} itemIcons={p.itemIcons} itemNames={p.itemNames} />
+                <ObjectiveItems objective={o} itemIcons={p.itemIcons} itemNames={p.itemNames} onOpenItem={p.onOpenItem} />
                 {spawns > 1 && <div className="objective-note">{tr(`${spawns} emplacements possibles sur la carte`, `${spawns} possible locations on the map`)}</div>}
               </div>
             </li>

@@ -959,6 +959,8 @@ export default function App() {
               onReset={(task) => dispatch({ type: "resetProgress", objectiveIds: task.objectives.map((o) => o.id), taskId: task.id })}
               onComplete={completeTask}
               onPhotos={showPhotos}
+              gameMode={gameMode}
+              onOpenItem={setFinderItem}
             />
             </Suspense>
           )}
