@@ -121,6 +121,22 @@ export default function App() {
       /* préférence non retenue */
     }
   };
+  // spawns PMC masqués par défaut (« 1 » = affichés)
+  const [showPmcSpawns, setShowPmcSpawns] = useState(() => {
+    try {
+      return localStorage.getItem("tqp:showPmcSpawns") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const changePmcSpawns = (on: boolean) => {
+    setShowPmcSpawns(on);
+    try {
+      localStorage.setItem("tqp:showPmcSpawns", on ? "1" : "0");
+    } catch {
+      /* préférence non retenue */
+    }
+  };
   const [calibration, setCalibration] = useState(BUNDLED_CALIBRATION);
   const [tab, setTab] = useState<Tab>(readTab);
   // dernière vue utilisée dans chaque groupe de la barre latérale ; la vue courante est retenue entre deux visites
@@ -1078,6 +1094,17 @@ export default function App() {
               <span className="scav-check-long">{tr("Extracts Scav", "Scav extracts")}</span>
               <span className="scav-check-short" aria-hidden="true">Scav</span>
             </label>
+            <label
+              className="scav-check"
+              title={tr(
+                "Points où un PMC peut apparaître. Le jeu choisit parmi eux en évitant ceux proches des autres joueurs.",
+                "Points where a PMC can spawn. The game picks among them, avoiding those close to other players.",
+              )}
+            >
+              <input type="checkbox" aria-label={tr("Spawns PMC", "PMC spawns")} checked={showPmcSpawns} onChange={(e) => changePmcSpawns(e.target.checked)} />
+              <span className="scav-check-long">{tr("Spawns PMC", "PMC spawns")}</span>
+              <span className="scav-check-short" aria-hidden="true">PMC</span>
+            </label>
             {currentMap?.normalizedName === "the-labyrinth" && (
               <a
                 className="btn btn-small lab-tuto"
@@ -1206,6 +1233,7 @@ export default function App() {
               onPlace={onPlace}
               focus={focus}
               showScavExits={showScavExits}
+              showPmcSpawns={showPmcSpawns}
               storyPoints={storyPoints}
               storyName={storyName}
               onStoryDone={(chapter, stepKey) => setStoryStep(chapter, stepKey, true)}

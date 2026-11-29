@@ -55,6 +55,33 @@ export function exitIconKind(exit: Pick<MapExit, "kind" | "factions">): ExitIcon
   return pmc ? "pmc" : scav ? "scav" : "extract";
 }
 
+/** Spawn PMC : un point de joueur (pas de bot) ouvert aux PMC, seul ou avec les Scavs (« all »). */
+export function isPmcSpawn(s: { sides?: unknown; categories?: unknown }): boolean {
+  const has = (v: unknown, ...names: string[]) => Array.isArray(v) && names.some((n) => v.includes(n));
+  return has(s.categories, "player") && has(s.sides, "pmc", "all");
+}
+
+/** Regroupe (glouton) les points à moins de `dist` m en x/z et de même étage ; position = moyenne du groupe. */
+export function mergeNearSpawns<T extends { x: number; y: number; z: number }>(
+  points: T[],
+  dist: number,
+  levelOf: (p: T) => unknown = () => 0,
+): { x: number; y: number; z: number; count: number }[] {
+  const groups: { sx: number; sy: number; sz: number; count: number; first: T }[] = [];
+  for (const p of points) {
+    const g = groups.find(
+      (g) => levelOf(g.first) === levelOf(p) && Math.hypot(g.sx / g.count - p.x, g.sz / g.count - p.z) < dist,
+    );
+    if (g) {
+      g.sx += p.x;
+      g.sy += p.y;
+      g.sz += p.z;
+      g.count++;
+    } else groups.push({ sx: p.x, sy: p.y, sz: p.z, count: 1, first: p });
+  }
+  return groups.map((g) => ({ x: g.sx / g.count, y: g.sy / g.count, z: g.sz / g.count, count: g.count }));
+}
+
 /** Sorties à afficher : sans les sorties Scav seules quand la case « Extracts Scav » est décochée. */
 export function visibleExits<T extends Pick<MapExit, "kind" | "factions">>(exits: T[], showScav: boolean): T[] {
   return showScav ? exits : exits.filter((e) => exitIconKind(e) !== "scav");

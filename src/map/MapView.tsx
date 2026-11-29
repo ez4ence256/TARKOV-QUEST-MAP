@@ -10,6 +10,7 @@ import { gameToLatLng, getCRS, latLngToGame, toLatLngBounds } from "./crs";
 import { markerIcon } from "./icons";
 import { BaseLayer, type BaseStatus } from "./BaseLayer";
 import { ExitsLayer } from "./ExitsLayer";
+import { SpawnsLayer } from "./SpawnsLayer";
 import { StoryLayer } from "./StoryLayer";
 import { TeamLayer, type TeamMarker, type TeamPlayer } from "./TeamLayer";
 import { ItemSpotsLayer, type ItemSpotMarker } from "./ItemSpotsLayer";
@@ -67,6 +68,8 @@ interface MapViewProps {
   focus: { key: string; n: number } | null;
   /** Case « Extracts Scav » de la barre du haut. */
   showScavExits: boolean;
+  /** Case « Spawns PMC » de la barre du haut. */
+  showPmcSpawns: boolean;
   /** Case en cours des chapitres Main story sélectionnés, sur cette map. */
   storyPoints: StoryMapPoint[];
   storyName: (chapter: string) => string;
@@ -333,6 +336,7 @@ function MapViewInner(props: MapViewProps) {
         {showExits && exits.length > 0 && (
           <ExitsLayer exits={exits} maps={props.maps} calibration={calibration} level={level} bounds={bounds} mapTitle={props.map.nameEn ?? props.map.name} onExit={props.onExit} />
         )}
+        {props.showPmcSpawns && props.map.spawns && <SpawnsLayer spawns={props.map.spawns} calibration={calibration} level={level} />}
         <AttributionPrefix />
         <BaseLayer
           calibration={calibration}

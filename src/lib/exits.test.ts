@@ -5,7 +5,7 @@ import type { MapExit } from "../types";
 import { BUNDLED_CALIBRATION } from "../map/calibration";
 import { isInBounds } from "../map/crs";
 import { displayLevelOf, isCellarEntrance, levelName, upperLevelOf } from "../map/levels";
-import { exitIconKind, factionLabel, factionsOf, isCoopName, exitsNearMap, mergeExits, visibleExits } from "./exits";
+import { exitIconKind, factionLabel, factionsOf, isCoopName, exitsNearMap, isPmcSpawn, mergeNearSpawns, mergeExits, visibleExits } from "./exits";
 import { escapeHtml } from "../map/exitIcons";
 
 describe("nom affiché sur la carte", () => {
@@ -173,5 +173,26 @@ describe("cas rapportés (données tarkov.dev d'octobre 2026)", () => {
     expect(exits.filter((e) => !isInBounds(gz.bounds, e.position)).map((e) => e.nameEn)).toContain("UN Roadblock");
     expect(exitsNearMap(exits, gz.bounds).map((e) => e.nameEn)).toEqual(["Pinewood Basement (Co-Op)", "Mira Ave (Flare)"]);
     expect(exitsNearMap(exits, undefined)).toHaveLength(4);
+  });
+});
+
+describe("spawns PMC", () => {
+  it("garde les points de joueur ouverts aux PMC (pmc ou all), pas les Scavs ni les bots seuls", () => {
+    expect(isPmcSpawn({ sides: ["pmc"], categories: ["player"] })).toBe(true);
+    expect(isPmcSpawn({ sides: ["all"], categories: ["player", "bot"] })).toBe(true);
+    expect(isPmcSpawn({ sides: ["scav"], categories: ["player"] })).toBe(false);
+    expect(isPmcSpawn({ sides: ["pmc"], categories: ["bot"] })).toBe(false);
+    expect(isPmcSpawn({})).toBe(false);
+  });
+});
+
+describe("regroupement des spawns", () => {
+  const p = (x: number, y = 0, z = 0) => ({ x, y, z });
+  it("fusionne à 1 m (position moyenne), pas à 20 m", () => {
+    expect(mergeNearSpawns([p(0), p(1)], 5)).toEqual([{ x: 0.5, y: 0, z: 0, count: 2 }]);
+    expect(mergeNearSpawns([p(0), p(20)], 5)).toHaveLength(2);
+  });
+  it("ne mélange pas deux étages", () => {
+    expect(mergeNearSpawns([p(0, 0), p(1, 10)], 5, (s) => s.y > 5)).toHaveLength(2);
   });
 });

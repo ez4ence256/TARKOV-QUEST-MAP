@@ -4403,3 +4403,19 @@ a.btn:active {
   align-items: center;
   gap: 0.3rem;
 }
+
+/* spawn PMC : disque vert à contour sombre, « P » blanc */
+.pmc-spawn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #10161a;
+  border-radius: 50%;
+  background: #3fa34d;
+  color: #fff;
+  font: 800 15px/1 sans-serif;
+  box-sizing: border-box;
+}
+.pmc-spawn.is-dim {
+  opacity: 0.45;
+}

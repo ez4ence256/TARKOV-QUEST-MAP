@@ -12,7 +12,7 @@ describe("writeCachedData", () => {
   });
 
   it("libère les autres entrées si le stockage est plein, puis réessaie", () => {
-    localStorage.setItem("tqp:data:v13:pve:fr", "x");
+    localStorage.setItem("tqp:data:v14:pve:fr", "x");
     localStorage.setItem("autre", "garde");
     const set = Storage.prototype.setItem;
     let first = true;
@@ -24,8 +24,8 @@ describe("writeCachedData", () => {
       set.call(this, k, v);
     });
     writeCachedData(fake("regular", "en"));
-    expect(localStorage.getItem("tqp:data:v13:pve:fr")).toBeNull();
-    expect(localStorage.getItem("tqp:data:v13:regular:en")).not.toBeNull();
+    expect(localStorage.getItem("tqp:data:v14:pve:fr")).toBeNull();
+    expect(localStorage.getItem("tqp:data:v14:regular:en")).not.toBeNull();
     expect(localStorage.getItem("autre")).toBe("garde");
   });
 
@@ -54,7 +54,7 @@ describe("loadTarkovData (cache périmé)", () => {
     const res = await loadTarkovData("regular", "fr", { onRefresh });
     expect(res.source).toBe("cache");
     await vi.waitFor(() => expect(onRefresh).toHaveBeenCalledWith({ data: fresh, source: "network" }));
-    expect(JSON.parse(localStorage.getItem("tqp:data:v13:regular:fr")!).fetchedAt).toBe(fresh.fetchedAt);
+    expect(JSON.parse(localStorage.getItem("tqp:data:v14:regular:fr")!).fetchedAt).toBe(fresh.fetchedAt);
   });
 
   it("hors ligne : garde le cache périmé et le signale à onRefresh", async () => {

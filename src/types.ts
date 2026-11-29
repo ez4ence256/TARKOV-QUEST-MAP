@@ -151,6 +151,11 @@ export interface MapExit {
   destinationMapId?: string;
 }
 
+/** Point où un PMC peut apparaître (spawns de json.tarkov.dev). */
+export interface PmcSpawn extends GamePosition {
+  zoneName: string;
+}
+
 export interface GameMap {
   id: string;
   name: string;
@@ -159,6 +164,8 @@ export interface GameMap {
   normalizedName: string;
   /** Sorties et transits (absent dans les anciennes données en cache). */
   exits?: MapExit[];
+  /** Points de spawn PMC (absent dans les anciennes données en cache). */
+  spawns?: PmcSpawn[];
 }
 
 export interface Trader {

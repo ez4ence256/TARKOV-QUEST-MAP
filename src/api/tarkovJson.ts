@@ -15,6 +15,7 @@ import type {
   GameMode,
   GamePosition,
   MapExit,
+  PmcSpawn,
   Objective,
   TarkovData,
   Task,
@@ -22,7 +23,7 @@ import type {
   TaskRewards,
   Trader,
 } from "../types";
-import { factionsOf, isCoopName, mergeExits } from "../lib/exits";
+import { factionsOf, isCoopName, isPmcSpawn, mergeExits } from "../lib/exits";
 import { tr } from "../lib/i18n";
 
 export const API_BASE = "https://json.tarkov.dev/";
@@ -275,6 +276,16 @@ function readExits(raw: Dict, t: (k: unknown) => string, tEn: (k: unknown) => st
   return mergeExits(exits);
 }
 
+/** Points de spawn PMC d'une map (on ne garde que position et zone, pour ne pas alourdir le cache). */
+function readPmcSpawns(raw: Dict): PmcSpawn[] {
+  return values(raw.spawns)
+    .filter(isPmcSpawn)
+    .flatMap((s) => {
+      const p = asPosition(s.position);
+      return p ? [{ ...p, zoneName: asString(s.zoneName) ?? "" }] : [];
+    });
+}
+
 function readTask(raw: Dict, t: (k: unknown) => string, tEn: (k: unknown) => string): Task | null {
   const id = asString(raw.id);
   if (!id) return null;
@@ -348,6 +359,7 @@ export async function fetchTarkovData(
       nameEn: mapsRes.tEn(m.name),
       normalizedName: asString(m.normalizedName) ?? "",
       exits: readExits(m, mapsRes.t, mapsRes.tEn),
+      spawns: readPmcSpawns(m),
     }))
     .filter((m) => m.id && !MAP_VARIANTS[m.id])
     .sort((a, b) => a.name.localeCompare(b.name, lang));
