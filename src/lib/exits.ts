@@ -1,7 +1,7 @@
 // Sorties des maps (extracts, coops, transits) : classement, fusion des doublons,
 // libellés. Fonctions pures, testées dans exits.test.ts.
 
-import type { MapExit } from "../types";
+import type { MapExit, MapSwitch } from "../types";
 import type { RawBounds } from "../map/calibration";
 import { tr } from "./i18n";
 
@@ -80,6 +80,90 @@ export function mergeNearSpawns<T extends { x: number; y: number; z: number }>(
     } else groups.push({ sx: p.x, sy: p.y, sz: p.z, count: 1, first: p });
   }
   return groups.map((g) => ({ x: g.sx / g.count, y: g.sy / g.count, z: g.sz / g.count, count: g.count }));
+}
+
+export type SpawnRole = "mine" | "nearby" | "other";
+
+/** Rôle de chaque spawn selon « mon spawn » (indice, ou null) : lui-même, à moins de `radius` m en x/z, ou loin. */
+export function spawnRoles(points: { x: number; z: number }[], mine: number | null, radius: number): SpawnRole[] {
+  const m = mine === null ? undefined : points[mine];
+  return points.map((p, i) => (!m ? "other" : i === mine ? "mine" : Math.hypot(p.x - m.x, p.z - m.z) < radius ? "nearby" : "other"));
+}
+
+/** Une porte à deux serrures (même clé, à moins de `dist` m en x/z, même hauteur à 2 m près) = un seul point. */
+export function mergeNearLocks<T extends { key: string; position: { x: number; y: number; z: number } }>(locks: T[], dist: number): T[] {
+  const kept: T[] = [];
+  for (const l of locks) {
+    const twin = kept.some(
+      (k) =>
+        k.key === l.key &&
+        Math.hypot(k.position.x - l.position.x, k.position.z - l.position.z) < dist &&
+        Math.abs(k.position.y - l.position.y) < 2,
+    );
+    if (!twin) kept.push(l);
+  }
+  return kept;
+}
+
+export interface ActivationPoint {
+  id: string;
+  name: string;
+  position: MapSwitch["position"];
+  /** Rang dans la chaîne (1 = racine) sur `total` interrupteurs. */
+  step: number;
+  total: number;
+  exitId: string;
+  exitName: string;
+}
+
+// les données tarkov.dev rattachent mal les switches aux sorties ; on prend la sortie la plus proche de la chaîne
+const MATCH_RADIUS = 15;
+/** Boutons intérieurs et déclencheurs : pas des étapes à faire. */
+const IGNORED_SWITCH = /floor_button|water_plane|disable_alarm|urinal|buffer_trigger/i;
+
+/**
+ * Chaînes d'activation : racine (activatedBy faux) puis les interrupteurs qu'elle active, en
+ * ignorant les boutons intérieurs. Chaque chaîne va à la sortie la plus proche d'un de ses
+ * interrupteurs (x/z) si elle est à moins de MATCH_RADIUS m ; sinon elle n'est pas montrée.
+ */
+export function activationPoints(exits: Pick<MapExit, "id" | "name" | "kind" | "position">[], switches: MapSwitch[]): ActivationPoint[] {
+  const usable = switches.filter((s) => !IGNORED_SWITCH.test(s.name));
+  const byId = new Map(usable.map((s) => [s.id, s]));
+  const doors = exits.filter((e) => e.kind !== "transit");
+  const seen = new Set<string>();
+  const points: ActivationPoint[] = [];
+  for (const root of usable.filter((s) => !s.activatedBy)) {
+    const chain: MapSwitch[] = [];
+    const queue = [root];
+    while (queue.length) {
+      const s = queue.shift()!;
+      if (seen.has(s.id)) continue;
+      seen.add(s.id);
+      chain.push(s);
+      for (const next of s.activates) if (byId.has(next)) queue.push(byId.get(next)!);
+    }
+    let best: { exit: (typeof doors)[number]; d: number } | null = null;
+    for (const s of chain)
+      for (const exit of doors) {
+        const d = Math.hypot(s.position.x - exit.position.x, s.position.z - exit.position.z);
+        if (!best || d < best.d) best = { exit, d };
+      }
+    if (!best || best.d >= MATCH_RADIUS) continue;
+    chain.forEach((s, i) =>
+      points.push({ id: s.id, name: s.name, position: s.position, step: i + 1, total: chain.length, exitId: best!.exit.id, exitName: best!.exit.name }),
+    );
+  }
+  return points;
+}
+
+/** Libellé de l'étape d'après le nom de l'interrupteur dans les données. */
+export function switchStepLabel(name: string): string {
+  if (/power/i.test(name)) return tr("courant", "power");
+  if (/call_button/i.test(name)) return tr("appeler l'ascenseur", "call the elevator");
+  if (/floor_button/i.test(name)) return tr("bouton dans l'ascenseur", "elevator button");
+  if (/console/i.test(name)) return tr("console", "console");
+  if (/lever|electric_switcher/i.test(name)) return tr("levier / interrupteur", "lever / switch");
+  return tr("interrupteur", "switch");
 }
 
 /** Sorties à afficher : sans les sorties Scav seules quand la case « Extracts Scav » est décochée. */

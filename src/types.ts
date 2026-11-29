@@ -151,9 +151,28 @@ export interface MapExit {
   destinationMapId?: string;
 }
 
+/** Interrupteur de la map (switches de json.tarkov.dev). */
+export interface MapSwitch {
+  id: string;
+  name: string;
+  /** Interrupteur qui doit être actionné avant celui-ci (null : aucun). */
+  activatedBy: string | null;
+  /** Interrupteurs que celui-ci active. */
+  activates: string[];
+  position: GamePosition;
+}
+
 /** Point où un PMC peut apparaître (spawns de json.tarkov.dev). */
 export interface PmcSpawn extends GamePosition {
   zoneName: string;
+}
+
+/** Serrure d'une porte (locks de json.tarkov.dev) : clé ou carte à utiliser. */
+export interface MapLock {
+  key: string;
+  lockType: string;
+  needsPower: boolean;
+  position: GamePosition;
 }
 
 export interface GameMap {
@@ -166,6 +185,10 @@ export interface GameMap {
   exits?: MapExit[];
   /** Points de spawn PMC (absent dans les anciennes données en cache). */
   spawns?: PmcSpawn[];
+  /** Serrures (absent dans les anciennes données en cache). */
+  locks?: MapLock[];
+  /** Interrupteurs d'activation des sorties (absent dans les anciennes données en cache). */
+  switches?: MapSwitch[];
 }
 
 export interface Trader {

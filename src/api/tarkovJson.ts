@@ -16,6 +16,8 @@ import type {
   GamePosition,
   MapExit,
   PmcSpawn,
+  MapLock,
+  MapSwitch,
   Objective,
   TarkovData,
   Task,
@@ -286,6 +288,26 @@ function readPmcSpawns(raw: Dict): PmcSpawn[] {
     });
 }
 
+/** Serrures d'une map : on garde la clé, le type, le courant et la position. */
+function readLocks(raw: Dict): MapLock[] {
+  return values(raw.locks).flatMap((l) => {
+    const position = asPosition(l.position);
+    const key = asString(l.key);
+    return position && key ? [{ key, lockType: asString(l.lockType) ?? "", needsPower: l.needsPower === true, position }] : [];
+  });
+}
+
+/** Interrupteurs de la map. Le champ « switches » des sorties est faux : les chaînes se déduisent d'activatedBy / activates. */
+function readSwitches(raw: Dict): MapSwitch[] {
+  return values(raw.switches).flatMap((s) => {
+    const id = asString(s.id);
+    const position = asPosition(s.position);
+    if (!id || !position) return [];
+    const activates = values(s.activates).flatMap((a) => asString(a.switch) ?? []);
+    return [{ id, name: asString(s.name) ?? "", activatedBy: asString(s.activatedBy), activates, position }];
+  });
+}
+
 function readTask(raw: Dict, t: (k: unknown) => string, tEn: (k: unknown) => string): Task | null {
   const id = asString(raw.id);
   if (!id) return null;
@@ -353,14 +375,19 @@ export async function fetchTarkovData(
     .sort((a, b) => a.name.localeCompare(b.name, lang));
 
   const maps: GameMap[] = values(mapsRes.data.maps)
-    .map((m) => ({
-      id: asString(m.id) ?? "",
-      name: mapsRes.t(m.name),
-      nameEn: mapsRes.tEn(m.name),
-      normalizedName: asString(m.normalizedName) ?? "",
-      exits: readExits(m, mapsRes.t, mapsRes.tEn),
-      spawns: readPmcSpawns(m),
-    }))
+    .map((m) => {
+      const exits = readExits(m, mapsRes.t, mapsRes.tEn);
+      return {
+        id: asString(m.id) ?? "",
+        name: mapsRes.t(m.name),
+        nameEn: mapsRes.tEn(m.name),
+        normalizedName: asString(m.normalizedName) ?? "",
+        exits,
+        spawns: readPmcSpawns(m),
+        locks: readLocks(m),
+        switches: readSwitches(m),
+      };
+    })
     .filter((m) => m.id && !MAP_VARIANTS[m.id])
     .sort((a, b) => a.name.localeCompare(b.name, lang));
 
@@ -376,7 +403,7 @@ export async function fetchTarkovData(
 
   if (tasks.length === 0) throw new Error(tr("L'API n'a renvoyé aucune quête.", "The API returned no quests."));
 
-  const { names: itemNames, icons: itemIcons } = await readItems(gameMode, lang, tasks, tasksRes, signal);
+  const { names: itemNames, icons: itemIcons } = await readItems(gameMode, lang, tasks, tasksRes, signal, maps.flatMap((m) => m.locks ?? []).map((l) => l.key));
 
   return { gameMode, language: lang, fetchedAt: Date.now(), tasks, maps, traders, itemNames, itemIcons };
 }
@@ -411,6 +438,7 @@ async function readItems(
   tasks: Task[],
   tasksRes: { data: Dict; t: (k: unknown) => string },
   signal?: AbortSignal,
+  lockKeys: string[] = [], // noms des clés et cartes des serrures (infobulles des portes)
 ): Promise<{ names: Record<string, string>; icons: Record<string, string> }> {
   const names: Record<string, string> = {};
   const icons: Record<string, string> = {};
@@ -422,7 +450,7 @@ async function readItems(
     if (id && icon) icons[id] = storedIcon(icon);
   }
   const translations = await fetchTranslations(`${gameMode}/items`, lang, signal);
-  for (const id of referencedItemIds(tasks)) {
+  for (const id of [...referencedItemIds(tasks), ...lockKeys]) {
     const name = translations[`${id} Name`];
     if (name) names[id] = name;
   }

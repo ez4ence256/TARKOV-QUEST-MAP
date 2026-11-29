@@ -137,6 +137,22 @@ export default function App() {
       /* préférence non retenue */
     }
   };
+  // portes à keycard du Labo masquées par défaut (« 1 » = affichées)
+  const [showLabDoors, setShowLabDoors] = useState(() => {
+    try {
+      return localStorage.getItem("tqp:showLabDoors") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const changeLabDoors = (on: boolean) => {
+    setShowLabDoors(on);
+    try {
+      localStorage.setItem("tqp:showLabDoors", on ? "1" : "0");
+    } catch {
+      /* préférence non retenue */
+    }
+  };
   const [calibration, setCalibration] = useState(BUNDLED_CALIBRATION);
   const [tab, setTab] = useState<Tab>(readTab);
   // dernière vue utilisée dans chaque groupe de la barre latérale ; la vue courante est retenue entre deux visites
@@ -1105,6 +1121,13 @@ export default function App() {
               <span className="scav-check-long">{tr("Spawns PMC", "PMC spawns")}</span>
               <span className="scav-check-short" aria-hidden="true">PMC</span>
             </label>
+            {currentMap?.normalizedName === "the-lab" && (
+              <label className="scav-check" title={tr("Portes qui s'ouvrent avec une carte magnétique ou une clé.", "Doors opened with a keycard or a key.")}>
+                <input type="checkbox" aria-label={tr("Portes", "Doors")} checked={showLabDoors} onChange={(e) => changeLabDoors(e.target.checked)} />
+                <span className="scav-check-long">{tr("Portes", "Doors")}</span>
+                <span className="scav-check-short" aria-hidden="true">{tr("Portes", "Doors")}</span>
+              </label>
+            )}
             {currentMap?.normalizedName === "the-labyrinth" && (
               <a
                 className="btn btn-small lab-tuto"
@@ -1234,6 +1257,9 @@ export default function App() {
               focus={focus}
               showScavExits={showScavExits}
               showPmcSpawns={showPmcSpawns}
+              showLabDoors={showLabDoors}
+              itemIcons={data?.itemIcons ?? NO_NAMES}
+              onOpenItem={setFinderItem}
               storyPoints={storyPoints}
               storyName={storyName}
               onStoryDone={(chapter, stepKey) => setStoryStep(chapter, stepKey, true)}

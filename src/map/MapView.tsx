@@ -11,6 +11,8 @@ import { markerIcon } from "./icons";
 import { BaseLayer, type BaseStatus } from "./BaseLayer";
 import { ExitsLayer } from "./ExitsLayer";
 import { SpawnsLayer } from "./SpawnsLayer";
+import { LocksLayer } from "./LocksLayer";
+import { SwitchesLayer } from "./SwitchesLayer";
 import { StoryLayer } from "./StoryLayer";
 import { TeamLayer, type TeamMarker, type TeamPlayer } from "./TeamLayer";
 import { ItemSpotsLayer, type ItemSpotMarker } from "./ItemSpotsLayer";
@@ -35,7 +37,7 @@ import {
 import { CUSTOM_POINT_COLOR, categoryOf } from "../lib/objectiveTypes";
 import { CustomPopup, ObjectivePopup } from "../components/PointPopups";
 import { tr, getLang } from "../lib/i18n";
-import { exitsNearMap, visibleExits } from "../lib/exits";
+import { activationPoints, exitsNearMap, visibleExits } from "../lib/exits";
 
 const SHOW_EXITS_KEY = "tqp:showExits";
 const SHOW_LAB_KEY = "tqp:showLabyrinth";
@@ -70,6 +72,10 @@ interface MapViewProps {
   showScavExits: boolean;
   /** Case « Spawns PMC » de la barre du haut. */
   showPmcSpawns: boolean;
+  showLabDoors: boolean;
+  /** Noms et images des objets (cartes des portes du Labo) et ouverture de leur fiche. */
+  itemIcons: Record<string, string>;
+  onOpenItem: (itemId: string) => void;
   /** Case en cours des chapitres Main story sélectionnés, sur cette map. */
   storyPoints: StoryMapPoint[];
   storyName: (chapter: string) => string;
@@ -247,6 +253,11 @@ function MapViewInner(props: MapViewProps) {
     () => visibleExits(exitsNearMap(props.map.exits ?? [], calibration?.bounds), props.showScavExits),
     [props.map, props.showScavExits, calibration],
   );
+  // points d'activation des seules sorties affichées (faction, case Extracts Scav)
+  const activation = useMemo(() => {
+    const shown = new Set(exits.map((e) => e.id));
+    return activationPoints(props.map.exits ?? [], props.map.switches ?? []).filter((p) => shown.has(p.exitId));
+  }, [exits, props.map]);
   const layers = calibration?.layers ?? [];
   // niveaux du sélecteur : principal + souterrains (les autres étages supérieurs sont sur la carte de base)
   const pickerLevels = useMemo(() => selectableLevels(calibration), [calibration]);
@@ -337,6 +348,10 @@ function MapViewInner(props: MapViewProps) {
           <ExitsLayer exits={exits} maps={props.maps} calibration={calibration} level={level} bounds={bounds} mapTitle={props.map.nameEn ?? props.map.name} onExit={props.onExit} />
         )}
         {props.showPmcSpawns && props.map.spawns && <SpawnsLayer spawns={props.map.spawns} calibration={calibration} level={level} />}
+        {props.showLabDoors && props.map.normalizedName === "the-lab" && props.map.locks && (
+          <LocksLayer locks={props.map.locks} calibration={calibration} level={level} itemIcons={props.itemIcons} onOpenItem={props.onOpenItem} />
+        )}
+        {showExits && activation.length > 0 && <SwitchesLayer points={activation} calibration={calibration} level={level} />}
         <AttributionPrefix />
         <BaseLayer
           calibration={calibration}

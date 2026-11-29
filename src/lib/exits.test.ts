@@ -5,7 +5,7 @@ import type { MapExit } from "../types";
 import { BUNDLED_CALIBRATION } from "../map/calibration";
 import { isInBounds } from "../map/crs";
 import { displayLevelOf, isCellarEntrance, levelName, upperLevelOf } from "../map/levels";
-import { exitIconKind, factionLabel, factionsOf, isCoopName, exitsNearMap, isPmcSpawn, mergeNearSpawns, mergeExits, visibleExits } from "./exits";
+import { exitIconKind, factionLabel, factionsOf, isCoopName, exitsNearMap, activationPoints, isPmcSpawn, mergeNearLocks, mergeNearSpawns, spawnRoles, mergeExits, visibleExits } from "./exits";
 import { escapeHtml } from "../map/exitIcons";
 
 describe("nom affiché sur la carte", () => {
@@ -194,5 +194,66 @@ describe("regroupement des spawns", () => {
   });
   it("ne mélange pas deux étages", () => {
     expect(mergeNearSpawns([p(0, 0), p(1, 10)], 5, (s) => s.y > 5)).toHaveLength(2);
+  });
+});
+
+describe("mon spawn", () => {
+  const pts = [{ x: 0, z: 0 }, { x: 50, z: 0 }, { x: 150, z: 0 }];
+  it("classe moi, les proches (< rayon) et les lointains", () => {
+    expect(spawnRoles(pts, 0, 100)).toEqual(["mine", "nearby", "other"]);
+    expect(spawnRoles(pts, 2, 100)).toEqual(["other", "other", "mine"]);
+  });
+  it("sans choix, tout est « other »", () => {
+    expect(spawnRoles(pts, null, 100)).toEqual(["other", "other", "other"]);
+  });
+});
+
+describe("serrures des portes", () => {
+  const l = (key: string, x: number, y = 0) => ({ key, position: { x, y, z: 0 } });
+  it("une double porte (même clé, 2 m) donne un point ; autre clé, 10 m ou autre hauteur en gardent deux", () => {
+    expect(mergeNearLocks([l("a", 0), l("a", 2)], 3)).toHaveLength(1);
+    expect(mergeNearLocks([l("a", 0), l("b", 1)], 3)).toHaveLength(2);
+    expect(mergeNearLocks([l("a", 0), l("a", 10)], 3)).toHaveLength(2);
+    expect(mergeNearLocks([l("a", 0, 0), l("a", 1, 5)], 3)).toHaveLength(2);
+  });
+});
+
+describe("points d'activation", () => {
+  const at = (x: number, z: number) => ({ x, y: 0, z });
+  const sw = (id: string, name: string, x: number, z: number, activatedBy: string | null = null, activates: string[] = []) => ({
+    id,
+    name,
+    activatedBy,
+    activates,
+    position: at(x, z),
+  });
+  const ex = (id: string, x: number, z: number) => ({ id, name: id, kind: "extract" as const, position: at(x, z) });
+  // forme du Labo (positions arrondies de json.tarkov.dev)
+  const exits = [ex("med", -112, -344), ex("cargo", -112, -409), ex("main", -283, -335), ex("storage", -123, -258)];
+  const switches = [
+    sw("power", "switch_00409_power", -125, -314, null, ["call"]),
+    sw("call", "switch_00410_call_button", -114, -343, "power"),
+    sw("floor", "switch_00412_floor_button", -113, -343),
+    sw("cpower", "switch_autoId_00007_EXFIL_Power", -121, -354, null, ["ccall"]),
+    sw("ccall", "switch_00402_call_button (1)", -114, -406, "cpower"),
+    sw("cfloor", "switch_00403_floor_button (1)", -112, -407, null, ["ccall"]),
+    sw("pump", "switch_00415_Pump_button", -137, -255, null, ["water"]),
+    sw("water", "switch_00414_Water_plane", -130, -245, "pump"),
+    sw("console", "switch_autoId_00632_EXFIL_Console", -170, -282),
+    sw("lever", "switch_Use_reserve_electric_switcher", -112, -435),
+  ];
+  const pts = activationPoints(exits, switches);
+  it("chaînes dans l'ordre racine puis interrupteurs activés, rattachées à la sortie la plus proche", () => {
+    expect(pts.filter((p) => p.exitId === "med").map((p) => [p.id, p.step, p.total])).toEqual([["power", 1, 2], ["call", 2, 2]]);
+    expect(pts.filter((p) => p.exitId === "cargo").map((p) => [p.id, p.step, p.total])).toEqual([["cpower", 1, 2], ["ccall", 2, 2]]);
+    expect(pts.filter((p) => p.exitId === "storage").map((p) => p.id)).toEqual(["pump"]);
+  });
+  it("ignore boutons d'étage et déclencheurs ; rien si la sortie est à 15 m ou plus", () => {
+    const ids = pts.map((p) => p.id);
+    expect(ids).not.toContain("floor");
+    expect(ids).not.toContain("cfloor");
+    expect(ids).not.toContain("water");
+    expect(ids).not.toContain("console");
+    expect(ids).not.toContain("lever");
   });
 });
