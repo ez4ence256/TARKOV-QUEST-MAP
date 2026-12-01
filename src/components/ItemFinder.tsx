@@ -565,6 +565,7 @@ function FinderDialog({ gameMode, lang, tasks, traders, maps, itemNames, itemIco
                 itemIcons={itemIcons}
                 itemNames={itemNames}
                 onBack={() => setSelected(null)}
+                onPick={setSelected}
                 onShowQuest={(id) => {
                   onShowQuest(id);
                   onClose();
@@ -744,6 +745,8 @@ function Usage(p: {
   itemIcons: Record<string, string>;
   itemNames: Record<string, string>;
   onBack: () => void;
+  /** Ouvre la fiche d'un autre objet (ingrédient ou produit d'un barter / craft). */
+  onPick: (item: ListedItem) => void;
   onShowQuest: (taskId: string) => void;
   onShowSpots: (spots: ItemSpotMarker[], focus: ItemSpotMarker) => void;
   onAddPoint: (point: NewPoint) => void;
@@ -844,7 +847,7 @@ function Usage(p: {
               {part.length < list.length && <h3 className="finder-sub">{side === "in" ? tr("Utilisé dans", "Used in") : tr("Obtenu via", "Obtained from")}</h3>}
               <ul className="finder-cards">
                 {part.map((e, i) => (
-                  <Recipe key={i} e={e} source={source(e)} item={p.item} byId={p.byId} itemIcons={p.itemIcons} />
+                  <Recipe key={i} e={e} source={source(e)} item={p.item} byId={p.byId} itemIcons={p.itemIcons} onPick={p.onPick} />
                 ))}
               </ul>
             </section>
@@ -1169,22 +1172,35 @@ function Usage(p: {
 }
 
 /** Un barter ou un craft : ingrédients → produits, l'objet cherché en surbrillance. */
-function Recipe(p: { e: Exchange; source: string; item: ListedItem; byId: Map<string, ListedItem>; itemIcons: Record<string, string> }) {
+function Recipe(p: { e: Exchange; source: string; item: ListedItem; byId: Map<string, ListedItem>; itemIcons: Record<string, string>; onPick: (item: ListedItem) => void }) {
   const { e } = p;
   const self = { id: p.item.id, count: e.count, fir: e.fir, self: true };
   const plain = (l: { id: string; count: number }[]) => l.map((x) => ({ ...x, fir: false, self: false }));
   const inputs = e.side === "in" ? [self, ...plain(e.with ?? [])] : plain(e.others);
   const outputs = e.side === "in" ? plain(e.others) : [self];
-  const chip = (c: typeof self, i: number) => (
-    <span key={`${c.id}-${i}`} className={`finder-chip${c.self ? " self" : ""}`}>
-      <ItemThumb src={iconSrc(c.id, p.itemIcons)} name="" size={24} />
-      <span>
-        {p.byId.get(c.id)?.name ?? c.id}
-        {c.count > 1 ? ` ×${c.count}` : ""}
+  const chip = (c: typeof self, i: number) => {
+    const other = c.self ? undefined : p.byId.get(c.id);
+    const body = (
+      <>
+        <ItemThumb src={iconSrc(c.id, p.itemIcons)} name="" size={24} />
+        <span>
+          {p.byId.get(c.id)?.name ?? c.id}
+          {c.count > 1 ? ` ×${c.count}` : ""}
+        </span>
+        {c.fir && <small className="finder-fir">FIR</small>}
+      </>
+    );
+    // les autres objets de la recette ouvrent leur fiche
+    return other ? (
+      <button key={`${c.id}-${i}`} type="button" className="finder-chip is-link" title={tr("Ouvrir la fiche de l'objet", "Open the item page")} onClick={() => p.onPick(other)}>
+        {body}
+      </button>
+    ) : (
+      <span key={`${c.id}-${i}`} className={`finder-chip${c.self ? " self" : ""}`}>
+        {body}
       </span>
-      {c.fir && <small className="finder-fir">FIR</small>}
-    </span>
-  );
+    );
+  };
   return (
     <li className="finder-card">
       <div className="finder-recipe-head">

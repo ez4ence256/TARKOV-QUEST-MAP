@@ -3773,6 +3773,16 @@ kbd {
 .finder-chip.self {
   border-color: var(--accent);
 }
+.finder-chip.is-link {
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.finder-chip.is-link:hover,
+.finder-chip.is-link:focus-visible {
+  border-color: var(--accent);
+}
 .finder-fir {
   color: var(--ok);
 }
