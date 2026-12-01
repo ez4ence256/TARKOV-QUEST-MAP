@@ -47,6 +47,8 @@ interface Props {
   onRemoveGhosts?: () => void;
 }
 
+const STARRED_KEY = "tqp:pinnedQuests";
+
 const ghostName = (id: string) => (id.startsWith("wiki-") ? id.slice(5).replace(/-/g, " ") : tr(`quête retirée du site (id ${id.slice(0, 8)}…)`, `quest removed from the site (id ${id.slice(0, 8)}…)`));
 
 export function QuestList({ tasks, traders, maps, mode, onToggle, onOpen, onPhotos, onClearSelection, onShowMap, onToggleStory, onOpenStory, onlyMine, onOnlyMine, kappaOnly, onKappaOnly, lightkeeperOnly, onLightkeeperOnly, ghostIds = [], onRemoveGhosts }: Props) {
@@ -55,6 +57,25 @@ export function QuestList({ tasks, traders, maps, mode, onToggle, onOpen, onPhot
   const [mapFilter, setMapFilter] = useState("");
   const [hideCompleted, setHideCompleted] = useState(false);
   const [onlyCompleted, setOnlyCompleted] = useState(false);
+  // quêtes épinglées en haut des sélectionnées (retenu dans ce navigateur seulement)
+  const [starred, setStarred] = useState<string[]>(() => {
+    try {
+      const v: unknown = JSON.parse(localStorage.getItem(STARRED_KEY) ?? "[]");
+      return Array.isArray(v) ? v.filter((k): k is string => typeof k === "string") : [];
+    } catch {
+      return [];
+    }
+  });
+  const toggleStar = (key: string) =>
+    setStarred((list) => {
+      const next = list.includes(key) ? list.filter((k) => k !== key) : [...list, key];
+      try {
+        localStorage.setItem(STARRED_KEY, JSON.stringify(next));
+      } catch {
+        /* préférence non retenue */
+      }
+      return next;
+    });
 
   const tradersById = useMemo(() => new Map(traders.map((t) => [t.id, t])), [traders]);
   const selected = useMemo(() => new Map(mode.selected.map((s) => [s.taskId, s.color])), [mode.selected]);
@@ -85,7 +106,7 @@ export function QuestList({ tasks, traders, maps, mode, onToggle, onOpen, onPhot
     () => [...mode.selected.map((s) => s.taskId), ...(storyChapters.chapters ? storySelected.map(storyIdOf) : [])],
     [mode.selected, storySelected, storyChapters.chapters],
   );
-  const { pinned, others, hiddenSelected } = useMemo(() => pinSelected(rows, selectedKeys), [rows, selectedKeys]);
+  const { pinned, others, hiddenSelected } = useMemo(() => pinSelected(rows, selectedKeys, starred), [rows, selectedKeys, starred]);
   // quêtes sélectionnées masquées par la recherche ou les filtres (les fantômes ont leur propre ligne)
   const hiddenNames = useMemo(() => {
     const shown = new Set(pinned.map((r) => ("task" in r ? r.task.id : "")));
@@ -141,6 +162,7 @@ export function QuestList({ tasks, traders, maps, mode, onToggle, onOpen, onPhot
         >
           <UiIcon id="scroll-text" size={16} />
         </button>
+        {isSelected && <StarButton name={r.chapter.name} on={starred.includes(storyIdOf(id))} onClick={() => toggleStar(storyIdOf(id))} />}
         {isSelected && <UnselectButton name={r.chapter.name} onClick={() => onToggleStory(id)} />}
       </li>
     );
@@ -197,6 +219,7 @@ export function QuestList({ tasks, traders, maps, mode, onToggle, onOpen, onPhot
             <UiIcon id="image" size={16} />
           </button>
         )}
+        {isSelected && <StarButton name={t.name} on={starred.includes(t.id)} onClick={() => toggleStar(t.id)} />}
         {isSelected && <UnselectButton name={t.name} onClick={() => onToggle(t.id)} />}
       </li>
     );
@@ -338,6 +361,15 @@ export function QuestList({ tasks, traders, maps, mode, onToggle, onOpen, onPhot
       {showPinned && others.length > 0 && <div className="subhead">{tr(`Autres quêtes (${others.length})`, `Other quests (${others.length})`)}</div>}
       <ul className="quest-list">{others.map(renderRow)}</ul>
     </div>
+  );
+}
+
+function StarButton({ name, on, onClick }: { name: string; on: boolean; onClick: () => void }) {
+  const label = on ? tr("Désépingler", "Unpin") : tr("Épingler en haut", "Pin to the top");
+  return (
+    <button className={`quest-photos quest-pin${on ? " is-on" : ""}`} onClick={onClick} title={label} aria-label={`${label} : ${name}`} aria-pressed={on}>
+      <UiIcon id="pin" size={16} />
+    </button>
   );
 }
 

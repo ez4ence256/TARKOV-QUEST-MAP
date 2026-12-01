@@ -1388,6 +1388,11 @@ kbd {
   opacity: 1;
   background: var(--bg-3);
 }
+/* épingle d'une quête sélectionnée : allumée = reste en haut des sélectionnées */
+.quest-pin.is-on {
+  opacity: 1;
+  color: var(--accent);
+}
 /* croix rouge tout à droite d'une quête sélectionnée : la désélectionne */
 .quest-unselect {
   flex: none;

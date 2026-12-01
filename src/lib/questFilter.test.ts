@@ -37,6 +37,11 @@ describe("liste des quêtes : sélection épinglée", () => {
     expect(hiddenSelected).toBe(0);
   });
 
+  it("les quêtes épinglées passent en tête des sélectionnées", () => {
+    const { pinned } = pinSelected(filterQuests(tasks, none, {}), ["s3", "a"], ["s3", "zzz"]);
+    expect(names(pinned)).toEqual(["Signal - Partie 3", "Appâtage"]);
+  });
+
   it("avec un filtre de map : une quête sélectionnée reste en tête si elle passe le filtre", () => {
     const { pinned, others, hiddenSelected } = pinSelected(filterQuests(tasks, { ...none, mapId: WOODS }, {}), ["s3", "a"]);
     expect(names(pinned)).toEqual(["Signal - Partie 3"]);

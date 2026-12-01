@@ -91,11 +91,13 @@ export function filterQuests(tasks: Task[], f: QuestFilters, done: Record<string
  * Sépare les résultats : quêtes sélectionnées (qui passent les filtres) en tête, puis
  * les autres. L'ordre des résultats est gardé dans chaque groupe.
  */
-export function pinSelected(results: Row[], selectedKeys: Iterable<string>) {
+export function pinSelected(results: Row[], selectedKeys: Iterable<string>, starred: readonly string[] = []) {
   const selected = new Set(selectedKeys);
   const shown = new Set(results.map(rowKey));
+  const isStarred = (r: Row) => (starred.includes(rowKey(r)) ? 0 : 1);
   return {
-    pinned: results.filter((r) => selected.has(rowKey(r))),
+    /** Sélectionnés, ceux épinglés par l'utilisateur en premier (ordre de recherche conservé sinon). */
+    pinned: results.filter((r) => selected.has(rowKey(r))).sort((a, b) => isStarred(a) - isStarred(b)),
     others: results.filter((r) => !selected.has(rowKey(r))),
     /** Sélectionnés (quêtes ou chapitres) masqués par la recherche ou les filtres. */
     hiddenSelected: [...selected].filter((k) => !shown.has(k)).length,
