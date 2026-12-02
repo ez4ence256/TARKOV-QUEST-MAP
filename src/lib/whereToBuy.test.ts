@@ -12,7 +12,7 @@ const file: TraderOffersFile = {
 describe("buyInfo", () => {
   it("trie les achats par niveau et ignore les autres objets", () => {
     expect(buyInfo(file, "a").cash.map((o) => [o.trader, o.level, o.task, o.limit])).toEqual([["s", 1, null, 0], ["p", 3, "q1", 5]]);
-    expect(buyInfo(file, "a").barter).toEqual([{ trader: "sk", level: 2 }]);
+    expect(buyInfo(file, "a").barter).toEqual([{ trader: "sk", level: 2, task: null }]);
   });
   it("barter seul et objet absent", () => {
     expect(buyInfo(file, "c").cash).toEqual([]);

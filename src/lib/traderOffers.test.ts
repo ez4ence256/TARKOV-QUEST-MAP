@@ -1,7 +1,7 @@
 // Marchands : offres par niveau de loyauté et par type (format de src/data/trader-offers-<mode>.json).
 import { describe, expect, it } from "vitest";
 import shipped from "../data/trader-offers-regular.json";
-import { formatPrice, traderOffers, tradersWithOffers, type TraderOffersFile } from "./traderOffers";
+import { formatPrice, traderOffers, tradersWithOffers, unlockLabel, type TraderOffersFile } from "./traderOffers";
 
 const file: TraderOffersFile = {
   levels: { prapor: [[1, 0, 0, 0], [2, 15, 0.2, 1000000]] },
@@ -43,5 +43,17 @@ describe("offres d'un marchand", () => {
     const f = shipped as unknown as TraderOffersFile;
     expect(f.levels["54cb50c76803fa8b248b4571"]).toHaveLength(4);
     expect(traderOffers(f, "54cb50c76803fa8b248b4571", 1).length).toBeGreaterThan(10);
+  });
+});
+
+describe("unlockLabel", () => {
+  it("quête par son nom, chapitre de la main story par son titre", () => {
+    // tr() met des espaces insécables autour des guillemets : on compare sans les espaces
+    const flat = (s: string) => s.replace(/\s/g, "");
+    expect(flat(unlockLabel("q1", () => "Débuts"))).toBe("laquête«Débuts»");
+    expect(flat(unlockLabel("story:Boreas", () => "?"))).toBe("lechapitre«Boreas»");
+  });
+  it("le fichier livré contient le déblocage de Boreas", () => {
+    expect((shipped as unknown as TraderOffersFile).cash.some((o) => o[5] === "story:Boreas")).toBe(true);
   });
 });

@@ -1,12 +1,13 @@
 // Marchands : ce qu'ils vendent par niveau de loyauté (achats contre argent et barters), comme l'écran
 // marchand du jeu. Données : src/data/trader-offers-<mode>.json (npm run sync:traders). Logique pure.
+import { tr } from "./i18n";
 
 export interface TraderOffersFile {
   /** marchand -> [niveau, niveau PMC requis, réputation requise, somme dépensée requise][] */
   levels: Record<string, [number, number, number, number][]>;
   /** marchand -> devise de la somme dépensée (RUB, USD…) */
   currency: Record<string, string>;
-  /** [marchand, objet, niveau, prix, devise, quête qui débloque | null, limite d'achat (0 = aucune)] */
+  /** [marchand, objet, niveau, prix, devise, quête qui débloque (id, ou « story:<chapitre> ») | null, limite d'achat (0 = aucune)] */
   cash: [string, string, number, number, string, string | null, number][];
   /** [marchand, objet, niveau, quantité reçue, [objet demandé, quantité][], quête | null, limite] */
   barters: [string, string, number, number, [string, number][], string | null, number][];
@@ -47,6 +48,10 @@ export function traderOffers(file: TraderOffersFile, trader: string, level: numb
 }
 
 /** Marchands qui vendent quelque chose. */
+/** Ce qui débloque une offre : une quête (id) ou un chapitre de la main story (« story:<titre anglais> »). */
+export const unlockLabel = (task: string, taskName: (id: string) => string) =>
+  task.startsWith("story:") ? tr(`le chapitre « ${task.slice(6)} »`, `the chapter "${task.slice(6)}"`) : tr(`la quête « ${taskName(task)} »`, `the quest "${taskName(task)}"`);
+
 export const tradersWithOffers = (file: TraderOffersFile) => new Set([...file.cash.map((o) => o[0]), ...file.barters.map((o) => o[0])]);
 
 const SYMBOL: Record<string, string> = { RUB: "₽", USD: "$", EUR: "€" };

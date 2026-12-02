@@ -8,7 +8,7 @@ import { plural, tr } from "../lib/i18n";
 import { UiIcon } from "./UiIcon";
 import { iconSrc } from "../lib/itemIcons";
 import { buildCategoryTree, type CategoryNode } from "../lib/itemCategories";
-import { formatPrice, traderOffers, tradersWithOffers, type Offer, type OfferKind, type TraderOffersFile } from "../lib/traderOffers";
+import { formatPrice, traderOffers, tradersWithOffers, unlockLabel, type Offer, type OfferKind, type TraderOffersFile } from "../lib/traderOffers";
 import { loadItemCategories, loadItemList, loadTraderOffers, type ListedItem } from "../api/itemList";
 import { CategoryTree, StreamerChecklist } from "./ItemFinder";
 import { collectorItems } from "../lib/collector";
@@ -296,7 +296,7 @@ function TraderDialog({ gameMode, lang, traders, tasks, itemIcons, done, onSetDo
 function OfferTile({ offer, name, itemIcons, taskName, lang }: { offer: Offer; name: (id: string) => string; itemIcons: Record<string, string>; taskName: (id: string) => string; lang: string }) {
   const title = [
     name(offer.item),
-    offer.task ? tr(`Débloqué par la quête « ${taskName(offer.task)} »`, `Unlocked by the quest "${taskName(offer.task)}"`) : "",
+    offer.task ? tr("Débloqué par ", "Unlocked by ") + unlockLabel(offer.task, taskName) : "",
     offer.limit ? tr(`Limite : ${offer.limit} par réapprovisionnement`, `Limit: ${offer.limit} per restock`) : "",
   ]
     .filter(Boolean)
@@ -311,7 +311,7 @@ function OfferTile({ offer, name, itemIcons, taskName, lang }: { offer: Offer; n
           </span>
         )}
         {offer.task && (
-          <span className="trader-lock" role="img" aria-label={tr(`Débloqué par une quête : ${taskName(offer.task)}`, `Unlocked by a quest: ${taskName(offer.task)}`)}>
+          <span className="trader-lock" role="img" aria-label={tr("Débloqué par ", "Unlocked by ") + unlockLabel(offer.task, taskName)}>
             <UiIcon id="lock" size={14} />
           </span>
         )}

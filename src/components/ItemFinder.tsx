@@ -31,7 +31,7 @@ import { collectorItems } from "../lib/collector";
 import { isStaleBuildError, staleBuildMessage } from "../lib/staleBuild";
 import { material, StatPanel, type AmmoArmorFile } from "./StatTables";
 import { buyInfo } from "../lib/whereToBuy";
-import { formatPrice, type TraderOffersFile } from "../lib/traderOffers";
+import { formatPrice, unlockLabel, type TraderOffersFile } from "../lib/traderOffers";
 import { ContainerScan, type ScanState } from "./ContainerScan";
 import type { Found } from "../lib/containerGrid";
 
@@ -683,6 +683,7 @@ function WhereToBuy(p: { item: string; offers: TraderOffersFile | null; flea: Am
   const noFlea = known && p.flea!.noFlea.includes(p.item);
   if (!cash.length && !barter.length && !known) return null;
   const name = (id: string) => p.traders.find((t) => t.id === id)?.name ?? "?";
+  const taskName = (id: string) => p.tasksById.get(id)?.name ?? "?";
   return (
     <section className="finder-buy" aria-label={tr("Où l'acheter", "Where to buy")}>
       <h3 className="finder-sub">{tr("Où l'acheter", "Where to buy")}</h3>
@@ -690,14 +691,15 @@ function WhereToBuy(p: { item: string; offers: TraderOffersFile | null; flea: Am
         {cash.map((o, i) => (
           <li key={i}>
             {name(o.trader)} {tr("LL", "LL")}{o.level} · <strong>{formatPrice(o.amount, o.currency, p.lang)}</strong>
-            {o.task && ` · ${tr("après la quête", "after the quest")} ${p.tasksById.get(o.task)?.name ?? "?"}`}
+            {o.task && ` · ${tr("après ", "after ")}${unlockLabel(o.task, taskName)}`}
             {o.limit > 0 && <span className="muted"> · {tr(`limite ${o.limit}`, `limit ${o.limit}`)}</span>}
           </li>
         ))}
         {!cash.length &&
           barter.map((o, i) => (
             <li key={i}>
-              {tr("Échange (barter) chez", "Barter at")} {name(o.trader)} {tr("LL", "LL")}{o.level} <span className="muted">({tr("onglet Barters", "Barters tab")})</span>
+              {tr("Échange (barter) chez", "Barter at")} {name(o.trader)} {tr("LL", "LL")}{o.level}
+              {o.task && ` · ${tr("après ", "after ")}${unlockLabel(o.task, taskName)}`} <span className="muted">({tr("onglet Barters", "Barters tab")})</span>
             </li>
           ))}
         {known && <li>{noFlea ? tr("Marché : interdit (non achetable au flea)", "Flea market: banned (not sold at the flea)") : tr("Marché : achetable", "Flea market: available")}</li>}
