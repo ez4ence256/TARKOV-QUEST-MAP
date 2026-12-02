@@ -1,7 +1,7 @@
 // Main story : chapitres du wiki lus étape par étape (voir src/lib/story.ts et src/api/story.ts).
 // Contient les hooks de chargement, la fiche d'un chapitre (onglet Fiche quête) et la petite
 // carte de l'onglet Sélection. Aucun point sur la carte : le wiki ne donne pas de coordonnées.
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { loadItemList, type ListedItem } from "../api/itemList";
 import type { GameMode } from "../types";
 import { loadStoryChapters, loadStoryPage, type StoryPageData } from "../api/story";
@@ -303,6 +303,13 @@ function Chapter({
   }, [needItems, gameMode]);
   const handover = useMemo(() => resolved.handover.map((h) => ({ ...h, itemId: h.itemId ?? resolveItemId(h.name, enItems) })), [resolved.handover, enItems]);
   const hasBranches = useMemo(() => resolved.steps.some((s) => s.branch), [resolved]);
+  // à l'ouverture du chapitre seulement (pas à chaque case cochée) : directement sur l'étape en cours
+  const scrolledFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (scrolledFor.current === chapterId) return;
+    scrolledFor.current = chapterId;
+    if (current > 0) document.getElementById(`story-step-${current}`)?.scrollIntoView({ block: "start" });
+  }, [chapterId, current]);
   return (
     <>
       <div className="wiki-source small">
