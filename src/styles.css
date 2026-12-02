@@ -3494,6 +3494,10 @@ kbd {
 }
 
 /* fiche d'un objet */
+.finder-armor {
+  flex: none;
+  font-weight: 700;
+}
 .finder-hero {
   display: flex;
   align-items: center;

@@ -29,7 +29,7 @@ import { TaskRewardList } from "./QuestTab";
 import type { ItemNeed, NeedSource } from "../lib/itemNeeds";
 import { collectorItems } from "../lib/collector";
 import { isStaleBuildError, staleBuildMessage } from "../lib/staleBuild";
-import { StatPanel, type AmmoArmorFile } from "./StatTables";
+import { material, StatPanel, type AmmoArmorFile } from "./StatTables";
 import { buyInfo } from "../lib/whereToBuy";
 import { formatPrice, type TraderOffersFile } from "../lib/traderOffers";
 import { ContainerScan, type ScanState } from "./ContainerScan";
@@ -856,6 +856,7 @@ function Usage(p: {
       </>
     );
 
+  const armor = p.flea.data?.armor.find((a) => a.id === p.item.id);
   return (
     <div className="finder-usage">
       <div className="finder-hero">
@@ -866,6 +867,12 @@ function Usage(p: {
           <ItemThumb src={p.src} name="" size={72} />
         </span>
         <h2 className="finder-name">{p.item.name}</h2>
+        {armor && armor.class > 0 && (
+          <span className="finder-pill finder-armor" title={tr("Classe de protection et matériau", "Armor class and material")}>
+            T{armor.class}
+            {armor.material ? ` ${material(armor.material)}` : ""}
+          </span>
+        )}
       </div>
       <WhereToBuy item={p.item.id} offers={p.offers.data} flea={p.flea.data} traders={p.traders} tasksById={p.tasksById} lang={p.lang} />
       <section className="finder-keep" aria-label={tr("À garder", "To keep")}>

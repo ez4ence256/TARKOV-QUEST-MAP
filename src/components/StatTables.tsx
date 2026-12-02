@@ -80,7 +80,7 @@ const MATERIALS: Record<string, [string, string]> = {
   Aramid: ["Aramide", "Aramid"], Ceramic: ["Céramique", "Ceramic"], Titan: ["Titane", "Titanium"], ArmoredSteel: ["Acier blindé", "Armored steel"],
   Combined: ["Combiné", "Combined"], Aluminium: ["Aluminium", "Aluminium"], Glass: ["Verre", "Glass"], UHMWPE: ["UHMWPE", "UHMWPE"],
 };
-const material = (m: string | null) => (m && MATERIALS[m] ? tr(...MATERIALS[m]) : (m ?? ""));
+export const material = (m: string | null) => (m && MATERIALS[m] ? tr(...MATERIALS[m]) : (m ?? ""));
 const pct = (v: number) => `${+(v * 100).toFixed(1)} %`;
 const signed = (v: number) => (v > 0 ? `+${v}` : `${v}`);
 
