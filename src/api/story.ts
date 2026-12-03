@@ -163,8 +163,8 @@ const pageInFlight = new Map<string, Promise<StoryPageData>>();
 export function loadStoryPage(title: string, lang: WikiLang): Promise<StoryPageData> {
   const key = `${lang}:${title}`;
   const cached = readCache<StoredPage>(`story:${key}`);
-  // sans `requirements`, `linked`, `sectioned` ou étapes des objets à remettre : chapitre mis en cache dans un ancien format, relu une fois sur le wiki
-  if (cached && Array.isArray(cached.requirements) && cached.previous !== undefined && cached.linked && cached.sectioned && Array.isArray(cached.handover) && cached.handover.every((h) => Array.isArray(h.steps))) {
+  // sans `requirements`, `linked`, `sectioned` étapes des objets à remettre ou `rewards` : chapitre mis en cache dans un ancien format, relu une fois sur le wiki
+  if (cached && Array.isArray(cached.requirements) && cached.previous !== undefined && cached.linked && cached.sectioned && Array.isArray(cached.handover) && cached.handover.every((h) => Array.isArray(h.steps)) && Array.isArray(cached.rewards)) {
     try {
       return Promise.resolve(expandPage(cached));
     } catch {
@@ -203,7 +203,7 @@ async function fetchStoryPage(title: string, lang: WikiLang): Promise<StoryPageD
     data = { ...page, steps: page.steps.map(withPhotos), requirements: page.requirements.map(withPhotos), title: finalTitle, lang, pageUrl: pageUrlFor(finalTitle, lang), exists: true, fetchedAt: Date.now() };
   } catch (error) {
     if ((error as { code?: string }).code !== "missingtitle") throw error;
-    data = { requirements: [], previous: null, objectives: [], steps: [], handover: [], title, lang, pageUrl: pageUrlFor(title, lang), exists: false, fetchedAt: Date.now() };
+    data = { requirements: [], previous: null, objectives: [], steps: [], handover: [], rewards: [], title, lang, pageUrl: pageUrlFor(title, lang), exists: false, fetchedAt: Date.now() };
   }
   writeCache(`story:${lang}:${title}`, compactPage(data));
   return data;

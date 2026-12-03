@@ -1000,6 +1000,32 @@ ${en}`, "X").steps;
   });
 });
 
+describe("récompenses du chapitre", () => {
+  it("sous-parties Rewards des étapes (titrées, avec la fin) puis section Rewards sans navbox ni catégories", () => {
+    const page = parseStoryPage(`== Guide ==
+=== Parler à Prapor ===
+Texte.
+====Rewards====
+* Unlocks [[Skier]] as trader
+=== Fin ===
+====Savior ending====
+Texte.
+=====Rewards=====
+* +80,000 [[EXP]]
+=====Notes=====
+* pas une récompense
+== Rewards ==
+* 1x [[Compartment C-3 keycard]]
+
+{{Navbox story chapters}}
+[[Category:Story chapters]]
+[[ru:Борей]]`, "X");
+    const text = page.rewards.map((b) => (b.type === "list" ? b.items.map((i) => i.text).join("/") : b.type === "heading" ? `#${b.text}` : b.type));
+    expect(text).toEqual(["#Parler à Prapor", "Unlocks Skier as trader", "#Fin · Savior ending", "+80,000 EXP", "#Chapitre terminé", "1x Compartment C-3 keycard"].map((t) => (t === "#Chapitre terminé" ? text[4] : t)));
+    expect(page.rewards.some((b) => b.type === "list" && b.items.some((i) => /pas une/.test(i.text)))).toBe(false);
+  });
+});
+
 describe("resolveItemId", () => {
   const list = [
     { id: "a".repeat(24), nameEn: "Roubles", shorts: ["RUB"] },

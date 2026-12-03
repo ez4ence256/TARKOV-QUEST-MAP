@@ -337,6 +337,15 @@ function Chapter({
         </p>
       )}
 
+      {resolved.rewards.length > 0 && (
+        <details className="quest-section">
+          <summary>{tr("Récompenses", "Rewards")}</summary>
+          <div className="quest-section-body">
+            <WikiBlocks blocks={resolved.rewards} itemNames={itemNames} itemIcons={itemIcons} />
+          </div>
+        </details>
+      )}
+
       {resolved.handover.length > 0 && (
         <details className="quest-section">
           <summary>

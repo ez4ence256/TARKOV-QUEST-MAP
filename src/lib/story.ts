@@ -91,6 +91,8 @@ export interface StoryPage {
   steps: StoryStep[];
   /** Objets à remettre, toutes étapes confondues (tableaux « Related Quest Items »). */
   handover: HandoverItem[];
+  /** Récompenses : sous-parties « Rewards » des étapes (titrées par l'étape), puis la section Rewards du chapitre. */
+  rewards: WikiBlock[];
 }
 
 export interface HandoverItem {
@@ -176,6 +178,31 @@ const labelHeadings = (text: string) =>
     .join("\n");
 
 const SECTION_OBJECTIVES = ["Objectives", "Objectifs"];
+const SECTION_REWARDS = ["Rewards", "Récompenses"];
+const REWARDS_HEADING = /^(rewards?|récompenses?)$/i;
+
+/**
+ * Sous-parties « Rewards » des étapes, chacune sous un titre : l'étape, et le titre englobant
+ * (une fin) s'il y en a un. Une sous-partie s'arrête au titre suivant du même niveau ou plus haut.
+ */
+export function stepRewards(steps: StoryStep[]): WikiBlock[] {
+  const out: WikiBlock[] = [];
+  for (const step of steps) {
+    step.blocks.forEach((b, i) => {
+      if (b.type !== "heading" || !REWARDS_HEADING.test(b.text.trim())) return;
+      const body: WikiBlock[] = [];
+      for (const n of step.blocks.slice(i + 1)) {
+        if (n.type === "heading" && n.level <= b.level) break;
+        body.push(n);
+      }
+      if (body.length === 0) return;
+      const parent = step.blocks.slice(0, i).reverse().find((h): h is Extract<WikiBlock, { type: "heading" }> => h.type === "heading" && h.level < b.level);
+      const title = [step.title, parent?.text, step.branch].filter(Boolean).join(" · ");
+      out.push({ type: "heading", level: 4, text: title }, ...body);
+    });
+  }
+  return out;
+}
 // FR : « Prérequis » (5 pages), « Conditions » (Boreas)
 const SECTION_REQUIREMENTS = ["Requirements", "Prérequis", "Conditions", "Exigences"];
 
@@ -314,12 +341,20 @@ export function parseStoryPage(wikitext: string, pageTitle: string, templates: R
   const previousRaw = requirements.length === 0 ? parseInfobox(wikitext).previous : undefined;
   const previous = previousRaw ? (wikiLinkTargets(previousRaw)[0] ?? cleanInline(previousRaw, pageTitle)) || null : null;
   const steps = [...fromTemplates, ...own];
+  // section Rewards du chapitre, sans le navbox, les images, les catégories ni les liens vers les autres langues
+  const rewardsBody = (SECTION_REWARDS.map((n) => findSection(sections, n)).find(Boolean)?.body ?? "")
+    .split("\n")
+    .filter((l) => !/^\s*(\{\{\s*navbox|:?\s*\[\[\s*(file|fichier|category|catégorie|[a-z]{2}(-[a-z]+)?):)/i.test(l))
+    .join("\n");
+  const stepRw = stepRewards(steps);
+  const chapterRewards = parseBlocks(rewardsBody, pageTitle);
   return {
     requirements,
     previous,
     objectives: parseBlocks(labelHeadings(objectivesBody), pageTitle),
     steps,
     handover: parseHandoverItems(steps),
+    rewards: [...stepRw, ...(stepRw.length > 0 && chapterRewards.length > 0 ? [{ type: "heading" as const, level: 4, text: tr("Chapitre terminé", "Chapter complete") }] : []), ...chapterRewards],
   };
 }
 
@@ -383,6 +418,7 @@ export interface ResolvedStory {
   requirements: (StoryStep & { key: string })[];
   objectives: WikiBlock[];
   handover: HandoverItem[];
+  rewards: WikiBlock[];
   /** Étapes affichées, dans l'ordre anglais : `key` sert à la progression. */
   steps: (StoryStep & { key: string })[];
 }
@@ -448,6 +484,7 @@ export function resolveStory(en: StoryPage, fr: StoryPage | null | undefined, wa
     requirements: enReqs,
     objectives: en.objectives,
     handover: en.handover,
+    rewards: en.rewards,
     steps: en.steps.map((s, i) => ({ ...s, key: keys[i] })),
   });
   if (!wantFr) return english("none");
@@ -462,6 +499,7 @@ export function resolveStory(en: StoryPage, fr: StoryPage | null | undefined, wa
     requirements: frReqs ? fr.requirements.map((s, i) => ({ ...s, photos: photosOf(s, en.requirements[i]), key: reqKeys[i] })) : enReqs,
     objectives: fr.objectives.length > 0 ? fr.objectives : en.objectives,
     handover: fr.handover.length > 0 ? fr.handover : en.handover,
+    rewards: fr.rewards.length > 0 ? fr.rewards : en.rewards,
     steps: fr.steps.map((s, i) => ({ ...s, branch: en.steps[i].branch, photos: photosOf(s, en.steps[i]), key: keys[i] })),
   };
 }
