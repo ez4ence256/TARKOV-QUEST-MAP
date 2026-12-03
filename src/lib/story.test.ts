@@ -961,8 +961,8 @@ ${wikitext}`, "X").steps;
 |}`;
   it("lit les tableaux anglais (colonne Icon optionnelle, FIR, doublons ignorés)", () => {
     expect(parseHandoverItems(steps(en))).toEqual([
-      { name: "Roubles", itemId: undefined, amount: "250,000", fir: false },
-      { name: "Any building materials or tools", itemId: undefined, amount: "5", fir: true },
+      { name: "Roubles", itemId: undefined, amount: "250,000", fir: false, steps: [0] },
+      { name: "Any building materials or tools", itemId: undefined, amount: "5", fir: true, steps: [0] },
     ]);
   });
   it("lit les tableaux français, repère {{id}} et ignore les lignes sans remise", () => {
@@ -988,7 +988,15 @@ ${wikitext}`, "X").steps;
 |1
 |Permet l'accès
 |}`;
-    expect(parseHandoverItems(steps(fr))).toEqual([{ name: "⟦item:5c94bbff86f7747ee735c08f⟧", itemId: "5c94bbff86f7747ee735c08f", amount: "5", fir: true }]);
+    expect(parseHandoverItems(steps(fr))).toEqual([{ name: "⟦item:5c94bbff86f7747ee735c08f⟧", itemId: "5c94bbff86f7747ee735c08f", amount: "5", fir: true, steps: [0] }]);
+  });
+  it("retient les étapes qui demandent l'objet (doublons sur deux étapes)", () => {
+    const two = parseStoryPage(`== Guide ==
+=== A ===
+${en}
+=== B ===
+${en}`, "X").steps;
+    expect(parseHandoverItems(two).map((h) => [h.amount, h.steps])).toEqual([["500000", [0, 1]], ["10", [0, 1]]]);
   });
 });
 

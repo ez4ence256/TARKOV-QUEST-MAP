@@ -302,6 +302,15 @@ function Chapter({
     if (needItems) loadItemList(gameMode!, "en").then(setEnItems, () => {});
   }, [needItems, gameMode]);
   const handover = useMemo(() => resolved.handover.map((h) => ({ ...h, itemId: h.itemId ?? resolveItemId(h.name, enItems) })), [resolved.handover, enItems]);
+  // remis : toutes les étapes qui le demandent sont cochées, plus besoin de le garder
+  const given = (h: { steps: number[] }) => h.steps.length > 0 && h.steps.every((i) => resolved.steps[i] && done[storyStepId(chapterId, resolved.steps[i].key)]);
+  const givenCount = handover.filter(given).length;
+  // étapes avant l'étape en cours (toutes cochées) : repliées ; tout est replié quand le chapitre est fini
+  const firstOpen = current === -1 ? resolved.steps.length : Math.max(0, current - resolved.requirements.length);
+  const stepRow = (step: (typeof resolved.steps)[number], i: number) => {
+    const index = resolved.requirements.length + i;
+    return <StoryRow key={step.key} item={step} n={i + 1} index={index} done={Boolean(done[storyStepId(chapterId, step.key)])} current={index === current} itemNames={itemNames} itemIcons={itemIcons} onChange={(v) => onSetStep(step.key, v)} />;
+  };
   const hasBranches = useMemo(() => resolved.steps.some((s) => s.branch), [resolved]);
   // à l'ouverture du chapitre seulement (pas à chaque case cochée) : directement sur l'étape en cours
   const scrolledFor = useRef<string | null>(null);
@@ -330,12 +339,15 @@ function Chapter({
 
       {resolved.handover.length > 0 && (
         <details className="quest-section">
-          <summary>{tr(`Objets à remettre (${resolved.handover.length})`, `Items to hand over (${resolved.handover.length})`)}</summary>
+          <summary>
+            {tr(`Objets à remettre (${resolved.handover.length})`, `Items to hand over (${resolved.handover.length})`)}
+            {givenCount > 0 && tr(` · ${givenCount} déjà remis`, ` · ${givenCount} already handed over`)}
+          </summary>
           <div className="quest-section-body">
             <div className="lk-needs story-handover">
             <ul>
               {handover.map((h, i) => (
-                <li key={i}>
+                <li key={i} className={given(h) ? "is-given" : undefined} title={given(h) ? tr("Déjà remis : étape passée, plus besoin de le garder pour ce chapitre", "Already handed over: step done, no need to keep it for this chapter") : undefined}>
                   {h.itemId && <ItemThumb src={iconSrc(h.itemId, itemIcons)} name="" size={24} />}
                   {h.itemId && onOpenItem ? (
                     <button type="button" className="story-handover-item" title={tr("Voir la fiche de l'objet", "Open the item page")} onClick={() => onOpenItem(h.itemId!)}>
@@ -398,14 +410,13 @@ function Chapter({
       </div>
       {resolved.steps.length === 0 && <p className="muted">{tr("Aucune étape trouvée dans le Guide du wiki.", "No steps found in the wiki Guide.")}</p>}
 
-      <ol className="story-steps">
-        {resolved.steps.map((step, i) => {
-          const index = resolved.requirements.length + i;
-          return (
-            <StoryRow key={step.key} item={step} n={i + 1} index={index} done={Boolean(done[storyStepId(chapterId, step.key)])} current={index === current} itemNames={itemNames} itemIcons={itemIcons} onChange={(v) => onSetStep(step.key, v)} />
-          );
-        })}
-      </ol>
+      {firstOpen > 0 && (
+        <details className="quest-section">
+          <summary>{tr(`Étapes faites (${firstOpen})`, `Done steps (${firstOpen})`)}</summary>
+          <ol className="story-steps">{resolved.steps.slice(0, firstOpen).map(stepRow)}</ol>
+        </details>
+      )}
+      <ol className="story-steps">{resolved.steps.map((step, i) => (i < firstOpen ? null : stepRow(step, i)))}</ol>
     </>
   );
 }

@@ -101,6 +101,8 @@ export interface HandoverItem {
   amount: string;
   /** Trouvé en raid : true (Yes/Oui), false (No/Non), null si la colonne manque. */
   fir: boolean | null;
+  /** Index des étapes (dans `steps`) qui demandent cet objet : remis quand elles sont toutes cochées. */
+  steps: number[];
 }
 
 const toNumber = (s: string) => (/^\d[\d,. \u00a0\u202f]*$/.test(s) ? Number(s.replace(/[,. \u00a0\u202f]/g, "")) : NaN);
@@ -108,7 +110,7 @@ const toNumber = (s: string) => (/^\d[\d,. \u00a0\u202f]*$/.test(s) ? Number(s.r
 /** Lignes « Handover item » / « Livrer l'objet » des tableaux d'objets de quête des étapes, doublons regroupés. */
 export function parseHandoverItems(steps: Pick<StoryStep, "blocks">[]): HandoverItem[] {
   const out: HandoverItem[] = [];
-  for (const table of steps.flatMap((s) => s.blocks)) {
+  for (const [step, table] of steps.flatMap((s, i) => s.blocks.map((b) => [i, b] as const))) {
     if (table.type !== "table") continue;
     const col = (re: RegExp) => table.headers.findIndex((h) => re.test(h));
     const [name, amount, req, fir] = [col(/item name|nom de l'objet/i), col(/amount|quantité/i), col(/requirement|condition|exigence/i), col(/raid/i)];
@@ -121,10 +123,13 @@ export function parseHandoverItems(steps: Pick<StoryStep, "blocks">[]): Handover
         itemId: r[name].match(/⟦item:([0-9a-f]{24})⟧/)?.[1],
         amount: (r[amount] ?? "").trim(),
         fir: /^(yes|oui)$/i.test(f) ? true : /^(no|non)$/i.test(f) ? false : null,
+        steps: [step],
       };
       const same = out.find((o) => o.name === item.name && o.fir === item.fir);
-      if (same && !isNaN(toNumber(same.amount)) && !isNaN(toNumber(item.amount))) same.amount = String(toNumber(same.amount) + toNumber(item.amount));
-      else out.push(item);
+      if (same && !isNaN(toNumber(same.amount)) && !isNaN(toNumber(item.amount))) {
+        same.amount = String(toNumber(same.amount) + toNumber(item.amount));
+        if (!same.steps.includes(step)) same.steps.push(step);
+      } else out.push(item);
     }
   }
   return out;

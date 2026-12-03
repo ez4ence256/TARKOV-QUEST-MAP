@@ -163,8 +163,8 @@ const pageInFlight = new Map<string, Promise<StoryPageData>>();
 export function loadStoryPage(title: string, lang: WikiLang): Promise<StoryPageData> {
   const key = `${lang}:${title}`;
   const cached = readCache<StoredPage>(`story:${key}`);
-  // sans `requirements`, `linked` ou `sectioned` : chapitre mis en cache dans un ancien format, relu une fois sur le wiki
-  if (cached && Array.isArray(cached.requirements) && cached.previous !== undefined && cached.linked && cached.sectioned && Array.isArray(cached.handover)) {
+  // sans `requirements`, `linked`, `sectioned` ou étapes des objets à remettre : chapitre mis en cache dans un ancien format, relu une fois sur le wiki
+  if (cached && Array.isArray(cached.requirements) && cached.previous !== undefined && cached.linked && cached.sectioned && Array.isArray(cached.handover) && cached.handover.every((h) => Array.isArray(h.steps))) {
     try {
       return Promise.resolve(expandPage(cached));
     } catch {

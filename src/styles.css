@@ -3104,6 +3104,11 @@ kbd {
 .story-handover ul {
   flex-direction: column;
 }
+/* déjà remis (étape cochée) : grisé et barré */
+.story-handover li.is-given {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
 .item-link,
 .story-handover-item {
   all: unset;
